@@ -3,6 +3,7 @@ import { openBooking } from './booking.js';
 import { createGallery } from './gallery.js';
 import { renderNearby } from './nearby.js';
 import { openReviewsModal } from './reviews.js';
+import { propertyLink } from './property-links.js';
 import {
   ICONS,
   amenityIcon,
@@ -152,8 +153,9 @@ function bedsBreakdown(a) {
  * (comodidades, regras, valores) divididos automaticamente em duas
  * colunas de altura equilibrada.
  */
-export function openApartmentDetail(apartment, { apartments = [] } = {}) {
+export function openApartmentDetail(apartment, { apartments = [], linkApartments = apartments, shared = false } = {}) {
   const images = propertyImages(apartment);
+  const shareURL = !shared ? propertyLink(apartment, linkApartments) : '';
   const amenities = Array.isArray(apartment.amenities) ? apartment.amenities : [];
 
   const meta = [
@@ -230,6 +232,15 @@ export function openApartmentDetail(apartment, { apartments = [] } = {}) {
           </div>
         </div>
 
+        ${apartment.available ? `<button type="button" class="btn btn-primary btn-lg detail-availability" data-action="rent">Ver disponibilidade ${ICONS.arrowRight}</button>` : ''}
+
+        ${shareURL ? `<div class="detail-share">
+          <h4>Link deste imóvel</h4>
+          <p>Envie este endereço para o cliente ver os detalhes deste imóvel.</p>
+          <div class="detail-share-row"><input type="text" readonly aria-label="Link do imóvel" value="${esc(shareURL)}" data-property-link />
+            <button type="button" class="btn btn-secondary" data-action="copy-link">Copiar link</button></div>
+        </div>` : ''}
+
         <ul class="detail-meta">
           ${meta.map((m) => `<li>${m.icon}<span>${esc(m.label)}</span></li>`).join('')}
         </ul>
@@ -275,7 +286,7 @@ export function openApartmentDetail(apartment, { apartments = [] } = {}) {
         <div class="detail-actions">
           ${
             apartment.available
-              ? `<button type="button" class="btn btn-primary btn-lg" data-action="rent">Alugar ${ICONS.arrowRight}</button>`
+              ? ''
               : '<p class="detail-unavailable">Este imóvel não está disponível no momento. Fale conosco para conhecer outras opções.</p>'
           }
           <button type="button" class="btn btn-secondary" data-action="reviews">Avaliar ${ICONS.star || ''}</button>
@@ -284,31 +295,44 @@ export function openApartmentDetail(apartment, { apartments = [] } = {}) {
     </article>`;
 
   let cleanupDetail = () => {};
-  const modal = openModal(html, { variant: 'modal-detail', onBeforeClose: () => cleanupDetail() });
+  const modal = openModal(html, { variant: 'modal-detail', dismissible: !shared, onBeforeClose: () => cleanupDetail() });
 
   /* ---------- Galeria ---------- */
   const gallery = createGallery(modal.body.querySelector('[data-gallery-mount]'), images, {
     alt: `Foto do ${apartment.name}`,
     apartment,
-    otherApartments: apartments.filter((candidate) => candidate?.id !== apartment.id),
-    onSelectApartment: (selected) => {
+    otherApartments: shared ? [] : apartments.filter((candidate) => candidate?.id !== apartment.id),
+    onSelectApartment: shared ? undefined : (selected) => {
       modal.close();
-      openApartmentDetail(selected, { apartments });
+      openApartmentDetail(selected, { apartments, linkApartments });
     },
     onBook: apartment.available
       ? () => {
-          modal.close();
-          setTimeout(() => openBooking(apartment), 240);
+          if (!shared) modal.close();
+          setTimeout(() => openBooking(apartment), shared ? 0 : 240);
         }
       : undefined,
   });
   const stopPropertyLocation = renderPropertyLocation(modal.body.querySelector('[data-property-map-mount]'), apartment);
   const stopNearby = renderNearby(modal.body.querySelector('[data-nearby-mount]'), apartment);
 
-  /* ---------- CTA Alugar → fluxo de reserva ---------- */
+  /* ---------- Disponibilidade → fluxo de reserva ---------- */
   modal.body.querySelector('[data-action="rent"]')?.addEventListener('click', () => {
-    modal.close();
-    setTimeout(() => openBooking(apartment), 240);
+    if (!shared) modal.close();
+    setTimeout(() => openBooking(apartment), shared ? 0 : 240);
+  });
+
+  modal.body.querySelector('[data-action="copy-link"]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(shareURL);
+    } catch {
+      const input = modal.body.querySelector('[data-property-link]');
+      input?.select();
+      document.execCommand('copy');
+    }
+    button.textContent = 'Copiado!';
+    setTimeout(() => { if (button.isConnected) button.textContent = 'Copiar link'; }, 2200);
   });
 
   const detailOverlay = modal.sheet.closest('.modal-overlay');

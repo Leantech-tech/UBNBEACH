@@ -1,6 +1,7 @@
 import { SITE_CONFIG } from './config.js';
 import { APARTMENTS as FALLBACK_APARTMENTS } from './apartments.js';
 import { openApartmentDetail } from './detail.js';
+import { propertySlugs, sharedPropertySlug } from './property-links.js';
 import { loadPoints } from './points.js';
 import {
   ICONS,
@@ -49,6 +50,7 @@ function injectIcons() {
 const API_IMOVEIS_URL = '/api/imoveis';
 const API_EMPRESA_URL = '/api/empresa';
 let APARTMENTS = FALLBACK_APARTMENTS;
+let LINK_APARTMENTS = [];
 
 async function loadApartments() {
   if (isPromoRoute()) {
@@ -63,7 +65,18 @@ async function loadApartments() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const valid = Array.isArray(data) && data.every((a) => a && a.id && a.name);
-    if (valid) APARTMENTS = data;
+    if (valid) {
+      APARTMENTS = data;
+      if (!whatsapp) LINK_APARTMENTS = data;
+      else {
+        // O link público resolve nomes iguais consultando o catálogo completo.
+        const allResponse = await fetch(API_IMOVEIS_URL);
+        if (allResponse.ok) {
+          const all = await allResponse.json();
+          if (Array.isArray(all)) LINK_APARTMENTS = all;
+        }
+      }
+    }
   } catch {
     /* mantém os dados locais de exemplo */
   }
@@ -179,7 +192,7 @@ function renderApartments(filtered = null) {
     el.addEventListener('click', () => {
       const id = el.closest('[data-apartment]').dataset.apartment;
       const apartment = APARTMENTS.find((a) => a.id === id);
-      if (apartment) openApartmentDetail(apartment, { apartments: APARTMENTS });
+      if (apartment) openApartmentDetail(apartment, { apartments: APARTMENTS, linkApartments: LINK_APARTMENTS });
     });
   });
 }
@@ -543,6 +556,34 @@ if (document.readyState === 'loading') {
 }
 
 function start() {
+  const sharedSlug = sharedPropertySlug();
+  if (sharedSlug) {
+    document.body.classList.add('shared-property-page');
+    const status = document.createElement('main');
+    status.className = 'shared-property-status';
+    status.setAttribute('role', 'status');
+    status.textContent = 'Carregando imóvel...';
+    document.body.appendChild(status);
+    void fetch(API_IMOVEIS_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((apartments) => {
+        if (!Array.isArray(apartments)) throw new Error('Catálogo inválido');
+        const slugs = propertySlugs(apartments);
+        const apartment = apartments.find((item) => slugs.get(String(item.id)) === sharedSlug);
+        if (!apartment) {
+          status.textContent = 'Imóvel não encontrado.';
+          return;
+        }
+        status.remove();
+        document.title = `${apartment.name} | UB N' BEACH`;
+        openApartmentDetail(apartment, { shared: true });
+      })
+      .catch(() => { status.textContent = 'Não foi possível carregar o imóvel. Atualize a página para tentar novamente.'; });
+    return;
+  }
   init();
 
   void loadApartments()

@@ -6,7 +6,7 @@
  * @param {{ variant?: string, labelledBy?: string, onBeforeClose?: () => void, onClose?: () => void }} opts
  * @returns {{ sheet: HTMLElement, body: HTMLElement, close: () => void }}
  */
-export function openModal(html, { variant = '', onBeforeClose, onClose } = {}) {
+export function openModal(html, { variant = '', onBeforeClose, onClose, dismissible = true } = {}) {
   const root = document.getElementById('modal-root');
   if (!root) throw new Error('#modal-root não encontrado no HTML.');
 
@@ -14,9 +14,9 @@ export function openModal(html, { variant = '', onBeforeClose, onClose } = {}) {
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
     <div class="modal-sheet ${variant}" role="dialog" aria-modal="true">
-      <button type="button" class="modal-close" aria-label="Fechar janela">
+      ${dismissible ? `<button type="button" class="modal-close" aria-label="Fechar janela">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
-      </button>
+      </button>` : ''}
       <div class="modal-body"></div>
     </div>`;
 
@@ -43,14 +43,14 @@ export function openModal(html, { variant = '', onBeforeClose, onClose } = {}) {
   };
 
   const onKey = (e) => {
-    if (e.key === 'Escape' && overlay === root.querySelector('.modal-overlay:last-child')) close();
+    if (dismissible && e.key === 'Escape' && overlay === root.querySelector('.modal-overlay:last-child')) close();
   };
   document.addEventListener('keydown', onKey);
 
   overlay.addEventListener('mousedown', (e) => {
-    if (e.target === overlay) close();
+    if (dismissible && e.target === overlay) close();
   });
-  overlay.querySelector('.modal-close').addEventListener('click', close);
+  overlay.querySelector('.modal-close')?.addEventListener('click', close);
 
   // Foca o primeiro controle focável para acessibilidade
   requestAnimationFrame(() => {

@@ -1211,6 +1211,19 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .detail-gallery { min-width: 0; }
 .detail-info { min-width: 0; }
+.detail-availability { width: 100%; margin-top: 1rem; }
+.detail-share { margin-top: 1rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-soft); }
+.detail-share h4 { font-size: 1rem; margin-bottom: 0.35rem; }
+.detail-share p { color: var(--muted); font-size: 0.88rem; margin-bottom: 0.8rem; }
+.detail-share-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.detail-share-row input { flex: 1 1 14rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: var(--ink); }
+.detail-share-row .btn { flex: 0 0 auto; }
+body.shared-property-page > :not(#modal-root):not(.shared-property-status):not(.gallery-lightbox) { display: none !important; }
+.shared-property-status { min-height: 100dvh; display: grid; place-items: center; padding: 2rem; text-align: center; }
+body.shared-property-page .modal-overlay { background: var(--surface); backdrop-filter: none; }
+body.shared-property-page .modal-sheet { max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+body.shared-property-page .modal-detail .modal-body { max-width: 1100px; margin: 0 auto; padding-top: 2rem; }
+body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
 .detail-blocks { min-width: 0; }
 .detail-nearby { order: 3; min-width: 0; }
 .detail-cta { order: 4; }
