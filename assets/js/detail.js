@@ -232,7 +232,10 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
           </div>
         </div>
 
-        ${apartment.available ? `<button type="button" class="btn btn-primary btn-lg detail-availability" data-action="rent">Ver disponibilidade ${ICONS.arrowRight}</button>` : ''}
+        <div class="detail-top-actions">
+          ${apartment.available ? `<button type="button" class="btn btn-primary detail-availability" data-action="rent">Ver disponibilidade ${ICONS.arrowRight}</button>` : ''}
+          <button type="button" class="btn btn-secondary detail-review" data-action="reviews">Avaliar ${ICONS.star || ''}</button>
+        </div>
 
         ${shareURL ? `<div class="detail-share">
           <h4>Link deste imóvel</h4>
@@ -289,7 +292,6 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
               ? ''
               : '<p class="detail-unavailable">Este imóvel não está disponível no momento. Fale conosco para conhecer outras opções.</p>'
           }
-          <button type="button" class="btn btn-secondary" data-action="reviews">Avaliar ${ICONS.star || ''}</button>
         </div>
       </div>
     </article>`;
