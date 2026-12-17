@@ -159,7 +159,9 @@ func normalizeOSMElements(elements []osmElement) []nearbyPlace {
 	points := make([]nearbyPlace, 0, len(elements))
 	seen := make(map[string]bool, len(elements))
 	for _, element := range elements {
-		if element.Type != "node" && element.Type != "way" && element.Type != "relation" {
+		// Ways and relations provide a geometric center, which can land on an
+		// unrelated street or building instead of the named destination.
+		if element.Type != "node" {
 			continue
 		}
 		id := fmt.Sprintf("%s/%d", element.Type, element.ID)
@@ -242,6 +244,10 @@ func localOSMNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]nearby
 		if err := rows.Scan(&point.ID, &point.Name, &point.Category, &point.Icon, &point.Address,
 			&point.Latitude, &point.Longitude, &point.OSMURL); err != nil {
 			return nil, err
+		}
+		// Apply this to the existing cache too; it may predate the import filter.
+		if !strings.HasPrefix(point.ID, "node/") {
+			continue
 		}
 		point.MapsURL = googleMapsSearchURL(fmt.Sprintf("%.7f,%.7f", point.Latitude, point.Longitude))
 		point.DistanceKm = geoDistanceKm(lat, lon, point.Latitude, point.Longitude)

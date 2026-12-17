@@ -200,7 +200,7 @@ func registeredNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]near
 			point.Address = strings.Join(nonEmpty(neighborhood, city), " · ")
 		}
 		point.Source = "registered"
-		point.MapsURL = googleMapsURLForPlace("", point.Name, point.Address, point.Latitude, point.Longitude)
+		point.MapsURL = googleMapsSearchURL(fmt.Sprintf("%.7f,%.7f", point.Latitude, point.Longitude))
 		places = append(places, point)
 	}
 	return places, rows.Err()
@@ -210,7 +210,7 @@ func mergeNearbyPlaces(osm, registered []nearbyPlace) []nearbyPlace {
 	out := append([]nearbyPlace(nil), osm...)
 	for _, point := range registered {
 		if point.MapsURL == "" {
-			point.MapsURL = googleMapsURLForPlace("", point.Name, point.Address, point.Latitude, point.Longitude)
+			point.MapsURL = googleMapsSearchURL(fmt.Sprintf("%.7f,%.7f", point.Latitude, point.Longitude))
 		}
 		duplicate := false
 		for _, known := range osm {

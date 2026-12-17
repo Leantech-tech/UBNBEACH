@@ -79,6 +79,8 @@ func TestMergeNearbyPlacesKeepsRegisteredFallbackAndDeduplicates(t *testing.T) {
 	registered := []nearbyPlace{{ID: "local", Name: "Mercado", Latitude: -23.5, Longitude: -45.1, DistanceKm: 0.2, Source: "registered"}}
 	if got := mergeNearbyPlaces(nil, registered); len(got) != 1 || got[0].Source != "registered" || got[0].MapsURL == "" {
 		t.Fatalf("registered fallback was lost or has no Maps link: %+v", got)
+	} else if u, err := url.Parse(got[0].MapsURL); err != nil || u.Query().Get("query") != "-23.5000000,-45.1000000" {
+		t.Fatalf("registered place must open its exact pin, not a name search: %+v (%v)", got[0], err)
 	}
 	osm := []nearbyPlace{{ID: "node/1", Name: "mercado", Latitude: -23.5001, Longitude: -45.1, DistanceKm: 0.21, Source: "osm"}}
 	if got := mergeNearbyPlaces(osm, registered); len(got) != 1 || got[0].Source != "osm" {

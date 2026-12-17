@@ -35,7 +35,7 @@ type osmRoundTrip func(*http.Request) (*http.Response, error)
 
 func (fn osmRoundTrip) RoundTrip(request *http.Request) (*http.Response, error) { return fn(request) }
 
-func TestNormalizeOSMElementsKeepsNamedCategoriesAndWayCenters(t *testing.T) {
+func TestNormalizeOSMElementsRejectsAreaCenters(t *testing.T) {
 	data := `{"elements":[
 		{"type":"node","id":1,"lat":-23.5,"lon":-45.1,"tags":{"name":"Praia Azul","natural":"beach"}},
 		{"type":"way","id":2,"center":{"lat":-23.501,"lon":-45.102},"tags":{"name":"Cachoeira Clara","waterway":"waterfall"}},
@@ -43,7 +43,8 @@ func TestNormalizeOSMElementsKeepsNamedCategoriesAndWayCenters(t *testing.T) {
 		{"type":"node","id":4,"lat":-23.503,"lon":-45.1,"tags":{"name":"Restaurante Mar","amenity":"restaurant"}},
 		{"type":"node","id":5,"lat":-23.504,"lon":-45.1,"tags":{"name":"Loja Azul","shop":"clothes"}},
 		{"type":"node","id":6,"lat":-23.5,"lon":-45.1,"tags":{"shop":"clothes"}},
-		{"type":"node","id":7,"lat":-23.5,"lon":-45.1,"tags":{"name":"Rua","highway":"residential"}}
+		{"type":"node","id":7,"lat":-23.5,"lon":-45.1,"tags":{"name":"Rua","highway":"residential"}},
+		{"type":"relation","id":8,"center":{"lat":-23.505,"lon":-45.103},"tags":{"name":"Parque Amplo","leisure":"park"}}
 	]}`
 	var response struct {
 		Elements []osmElement `json:"elements"`
@@ -52,14 +53,14 @@ func TestNormalizeOSMElementsKeepsNamedCategoriesAndWayCenters(t *testing.T) {
 		t.Fatal(err)
 	}
 	points := normalizeOSMElements(response.Elements)
-	if len(points) != 5 {
-		t.Fatalf("got %d points, want 5: %+v", len(points), points)
+	if len(points) != 4 {
+		t.Fatalf("got %d points, want 4 precise nodes: %+v", len(points), points)
 	}
-	if points[0].Category != "Praias" || points[1].Category != "Cachoeiras" || points[2].Category != "Mercados" || points[3].Category != "Restaurantes e lanches" || points[4].Category != "Lojas e compras" {
+	if points[0].Category != "Praias" || points[1].Category != "Mercados" || points[2].Category != "Restaurantes e lanches" || points[3].Category != "Lojas e compras" {
 		t.Fatalf("unexpected categories: %+v", points)
 	}
-	if points[1].Latitude != -23.501 || points[1].OSMURL != "https://www.openstreetmap.org/way/2" {
-		t.Fatalf("way center or link lost: %+v", points[1])
+	if points[0].Latitude != -23.5 || points[0].OSMURL != "https://www.openstreetmap.org/node/1" {
+		t.Fatalf("node location or link lost: %+v", points[0])
 	}
 	public := publicNearbyPlaces(points, true)
 	encoded, err := json.Marshal(public)
