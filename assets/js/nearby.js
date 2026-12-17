@@ -51,7 +51,7 @@ function renderResults(container, data, hidden) {
   if (!points.length) {
     container.innerHTML = `<p class="nearby-empty nearby-empty-card">${data.partial
       ? 'O catálogo de lugares está temporariamente indisponível.'
-      : 'Nenhum ponto de interesse cadastrado.'}</p>`;
+      : 'Nenhum ponto de interesse encontrado em um raio de 5 km.'}</p>`;
     return;
   }
   const categories = [...new Set(points.map((point) => point.category || 'Ponto de interesse'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -98,7 +98,7 @@ export function renderNearby(mount, apartment) {
   if (!mount) return;
   mount.innerHTML = `<div class="detail-block nearby-attractions">
     <h4>Pontos de interesse</h4>
-    <p class="nearby-radius">Explore os pontos de interesse ordenados pela proximidade do imóvel.</p>
+    <p class="nearby-radius">Explore os pontos de interesse em um raio de até 5 km deste imóvel.</p>
     <button type="button" class="btn btn-secondary nearby-open" data-nearby-open>Ver pontos de interesse</button>
   </div>`;
 
@@ -113,7 +113,7 @@ export function renderNearby(mount, apartment) {
     }
     popup = openModal(`<div class="nearby-head">
       <h3>Pontos de interesse próximos</h3>
-      <p class="nearby-sub">Do ponto mais próximo ao mais distante deste imóvel.</p>
+      <p class="nearby-sub">Pontos em até 5 km, do mais próximo ao mais distante deste imóvel.</p>
     </div>
     <div data-nearby-results aria-live="polite"><p class="nearby-empty">Consultando lugares próximos...</p></div>`, {
       variant: 'modal-nearby',
@@ -139,7 +139,7 @@ export function renderNearby(mount, apartment) {
       .then(async (response) => {
         if (requestController.signal.aborted || !results.isConnected) return;
         if (response.status === 422) {
-          results.innerHTML = '<p class="nearby-empty nearby-empty-card">Para ordenar os pontos pela distância, é preciso cadastrar a localização deste imóvel.</p>';
+          results.innerHTML = '<p class="nearby-empty nearby-empty-card">Para consultar pontos em até 5 km, é preciso cadastrar a localização deste imóvel.</p>';
         } else if (response.status === 503) {
           results.innerHTML = '<p class="nearby-empty nearby-empty-card">O banco de lugares está indisponível agora.</p>';
         } else if (!response.ok) {

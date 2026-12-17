@@ -12,6 +12,8 @@ import (
 	"strings"
 )
 
+const nearbyRadiusKm = 5.0
+
 type nearbyPlace struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
@@ -71,9 +73,10 @@ func (a *App) listNearbyPlaces(w http.ResponseWriter, r *http.Request) {
 	}
 	combined := mergeNearbyPlaces(places, registered)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"points":  publicNearbyPlaces(combined, hidden),
-		"partial": searchErr != nil || !ready,
-		"limited": false,
+		"radiusKm": nearbyRadiusKm,
+		"points":   publicNearbyPlaces(combined, hidden),
+		"partial":  searchErr != nil || !ready,
+		"limited":  false,
 	})
 }
 
@@ -189,6 +192,9 @@ func registeredNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]near
 			continue
 		}
 		point.DistanceKm = geoDistanceKm(lat, lon, point.Latitude, point.Longitude)
+		if !withinNearbyRadius(point.DistanceKm) {
+			continue
+		}
 		point.Address = strings.Join(nonEmpty(street, number), ", ")
 		if point.Address == "" {
 			point.Address = strings.Join(nonEmpty(neighborhood, city), " · ")
@@ -292,6 +298,10 @@ func geoDistanceKm(lat1, lon1, lat2, lon2 float64) float64 {
 	dLon := toRadians(lon2 - lon1)
 	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(toRadians(lat1))*math.Cos(toRadians(lat2))*math.Pow(math.Sin(dLon/2), 2)
 	return 2 * earthRadiusKm * math.Asin(math.Sqrt(h))
+}
+
+func withinNearbyRadius(distanceKm float64) bool {
+	return distanceKm <= nearbyRadiusKm
 }
 
 func nonEmpty(values ...string) []string {

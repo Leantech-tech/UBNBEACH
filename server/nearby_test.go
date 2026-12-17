@@ -86,15 +86,18 @@ func TestMergeNearbyPlacesKeepsRegisteredFallbackAndDeduplicates(t *testing.T) {
 	}
 }
 
-func TestMergeNearbyPlacesOrdersAllDistances(t *testing.T) {
+func TestNearbyRadiusAndProximityOrder(t *testing.T) {
+	if !withinNearbyRadius(0.5) || !withinNearbyRadius(5) || withinNearbyRadius(5.001) {
+		t.Fatal("the 5 km boundary must include points at exactly 5 km and exclude farther ones")
+	}
 	osm := []nearbyPlace{
-		{ID: "far", Name: "Far", DistanceKm: 25},
+		{ID: "far", Name: "Far", DistanceKm: 4.5},
 		{ID: "near", Name: "Near", DistanceKm: 0.5},
 	}
-	registered := []nearbyPlace{{ID: "middle", Name: "Middle", DistanceKm: 12}}
+	registered := []nearbyPlace{{ID: "middle", Name: "Middle", DistanceKm: 2}}
 	got := mergeNearbyPlaces(osm, registered)
 	if len(got) != 3 || got[0].ID != "near" || got[1].ID != "middle" || got[2].ID != "far" {
-		t.Fatalf("points outside 10 km must stay in proximity order: %+v", got)
+		t.Fatalf("points within 5 km must stay in proximity order: %+v", got)
 	}
 }
 

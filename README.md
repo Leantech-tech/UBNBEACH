@@ -2,7 +2,7 @@
 
 ## Pontos de interesse no detalhe do imóvel
 
-O botão **Ver pontos de interesse** consulta o PostgreSQL do próprio site e mostra os lugares disponíveis no catálogo, ordenados pela distância em linha reta a partir das coordenadas internas do imóvel. Não há chamada a serviços de mapas em cada abertura, chave de API, faturamento por consulta ou limite de aberturas no código. A busca combina os pontos cadastrados com o catálogo regional do OpenStreetMap, elimina duplicatas próximas e oferece filtros por categoria.
+O botão **Ver pontos de interesse** consulta o PostgreSQL do próprio site e mostra os lugares em até 5 km em linha reta a partir das coordenadas internas do imóvel, ordenados do mais próximo ao mais distante. Não há chamada a serviços de mapas em cada abertura, chave de API, faturamento por consulta ou limite de aberturas no código. A busca combina os pontos cadastrados com o catálogo regional do OpenStreetMap, elimina duplicatas próximas e oferece filtros por categoria.
 
 Após a conexão com o banco, o servidor cria a tabela `osm_pontos_interesse` e inicia uma sincronização em segundo plano. Se houver dados locais com menos de sete dias, ele os reutiliza. Caso contrário, faz uma consulta regional ao Overpass e substitui o catálogo numa transação. Se a atualização falhar, o catálogo anterior continua disponível e o servidor tenta novamente no dia seguinte. O servidor precisa acessar o Overpass apenas durante a sincronização; o serviço público pode atrasar ou recusar essa atualização. A primeira sincronização pode levar alguns minutos. Os dados do OpenStreetMap podem não incluir todos os lugares existentes.
 
