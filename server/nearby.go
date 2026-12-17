@@ -12,8 +12,6 @@ import (
 	"strings"
 )
 
-const nearbyRadiusMeters = 10000
-
 type nearbyPlace struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
@@ -73,10 +71,9 @@ func (a *App) listNearbyPlaces(w http.ResponseWriter, r *http.Request) {
 	}
 	combined := mergeNearbyPlaces(places, registered)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"radiusKm": 10,
-		"points":   publicNearbyPlaces(combined, hidden),
-		"partial":  searchErr != nil || !ready,
-		"limited":  false,
+		"points":  publicNearbyPlaces(combined, hidden),
+		"partial": searchErr != nil || !ready,
+		"limited": false,
 	})
 }
 
@@ -192,9 +189,6 @@ func registeredNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]near
 			continue
 		}
 		point.DistanceKm = geoDistanceKm(lat, lon, point.Latitude, point.Longitude)
-		if point.DistanceKm > 10 {
-			continue
-		}
 		point.Address = strings.Join(nonEmpty(street, number), ", ")
 		if point.Address == "" {
 			point.Address = strings.Join(nonEmpty(neighborhood, city), " · ")
@@ -241,8 +235,6 @@ func publicNearbyPlaces(places []nearbyPlace, hidden bool) []nearbyPlace {
 	for i := range public {
 		public[i].DistanceKm = 0
 	}
-	// A ordem por distância também poderia indicar a origem oculta.
-	sort.Slice(public, func(i, j int) bool { return public[i].Name < public[j].Name })
 	return public
 }
 

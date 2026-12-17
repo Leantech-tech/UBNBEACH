@@ -15,8 +15,8 @@ func TestHiddenPropertyNearbyResponseHidesDistanceAndCoordinates(t *testing.T) {
 		{ID: "far", Name: "A", DistanceKm: 9.5, Latitude: -23.6, Longitude: -45.2},
 	}
 	public := publicNearbyPlaces(places, true)
-	if public[0].ID != "far" || public[0].DistanceKm != 0 || public[1].DistanceKm != 0 {
-		t.Fatalf("hidden response exposes distance or distance order: %+v", public)
+	if public[0].ID != "near" || public[0].DistanceKm != 0 || public[1].DistanceKm != 0 {
+		t.Fatalf("hidden response lost proximity order or exposed distance: %+v", public)
 	}
 	encoded, err := json.Marshal(public)
 	if err != nil {
@@ -83,6 +83,18 @@ func TestMergeNearbyPlacesKeepsRegisteredFallbackAndDeduplicates(t *testing.T) {
 	osm := []nearbyPlace{{ID: "node/1", Name: "mercado", Latitude: -23.5001, Longitude: -45.1, DistanceKm: 0.21, Source: "osm"}}
 	if got := mergeNearbyPlaces(osm, registered); len(got) != 1 || got[0].Source != "osm" {
 		t.Fatalf("duplicate registered point was not removed: %+v", got)
+	}
+}
+
+func TestMergeNearbyPlacesOrdersAllDistances(t *testing.T) {
+	osm := []nearbyPlace{
+		{ID: "far", Name: "Far", DistanceKm: 25},
+		{ID: "near", Name: "Near", DistanceKm: 0.5},
+	}
+	registered := []nearbyPlace{{ID: "middle", Name: "Middle", DistanceKm: 12}}
+	got := mergeNearbyPlaces(osm, registered)
+	if len(got) != 3 || got[0].ID != "near" || got[1].ID != "middle" || got[2].ID != "far" {
+		t.Fatalf("points outside 10 km must stay in proximity order: %+v", got)
 	}
 }
 

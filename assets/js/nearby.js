@@ -51,7 +51,7 @@ function renderResults(container, data, hidden) {
   if (!points.length) {
     container.innerHTML = `<p class="nearby-empty nearby-empty-card">${data.partial
       ? 'O catálogo de lugares está temporariamente indisponível.'
-      : 'Nenhum lugar cadastrado neste raio.'}</p>`;
+      : 'Nenhum ponto de interesse cadastrado.'}</p>`;
     return;
   }
   const categories = [...new Set(points.map((point) => point.category || 'Ponto de interesse'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -71,7 +71,7 @@ function renderResults(container, data, hidden) {
   </div>
   <p class="nearby-count" data-nearby-count></p>
   <ol class="nearby-list" data-nearby-list></ol>
-  ${hidden ? '<p class="nearby-note">A distância individual não aparece para preservar a localização do imóvel.</p>' : '<p class="nearby-note">Distâncias em linha reta a partir do imóvel.</p>'}
+  ${hidden ? '<p class="nearby-note">Pontos ordenados pela proximidade do imóvel. As distâncias individuais não são exibidas.</p>' : '<p class="nearby-note">Pontos ordenados pela distância em linha reta a partir do imóvel.</p>'}
   ${data.partial ? '<p class="nearby-note">O catálogo de lugares está temporariamente incompleto.</p>' : ''}
   <p class="nearby-note">Dados de lugares: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© colaboradores do OpenStreetMap (ODbL)</a>. Lugares ainda não mapeados podem não aparecer.</p>`;
   const searchInput = container.querySelector('[data-nearby-search]');
@@ -98,7 +98,7 @@ export function renderNearby(mount, apartment) {
   if (!mount) return;
   mount.innerHTML = `<div class="detail-block nearby-attractions">
     <h4>Pontos de interesse</h4>
-    <p class="nearby-radius">Explore lugares a até 10 km deste imóvel.</p>
+    <p class="nearby-radius">Explore os pontos de interesse ordenados pela proximidade do imóvel.</p>
     <button type="button" class="btn btn-secondary nearby-open" data-nearby-open>Ver pontos de interesse</button>
   </div>`;
 
@@ -113,7 +113,7 @@ export function renderNearby(mount, apartment) {
     }
     popup = openModal(`<div class="nearby-head">
       <h3>Pontos de interesse próximos</h3>
-      <p class="nearby-sub">Lugares em um raio de 10 km a partir deste imóvel.</p>
+      <p class="nearby-sub">Do ponto mais próximo ao mais distante deste imóvel.</p>
     </div>
     <div data-nearby-results aria-live="polite"><p class="nearby-empty">Consultando lugares próximos...</p></div>`, {
       variant: 'modal-nearby',
@@ -139,7 +139,7 @@ export function renderNearby(mount, apartment) {
       .then(async (response) => {
         if (requestController.signal.aborted || !results.isConnected) return;
         if (response.status === 422) {
-          results.innerHTML = '<p class="nearby-empty nearby-empty-card">Para consultar lugares a 10 km, é preciso cadastrar a localização deste imóvel.</p>';
+          results.innerHTML = '<p class="nearby-empty nearby-empty-card">Para ordenar os pontos pela distância, é preciso cadastrar a localização deste imóvel.</p>';
         } else if (response.status === 503) {
           results.innerHTML = '<p class="nearby-empty nearby-empty-card">O banco de lugares está indisponível agora.</p>';
         } else if (!response.ok) {

@@ -231,8 +231,7 @@ func osmCategory(tags map[string]string) (string, string) {
 
 func localOSMNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]nearbyPlace, error) {
 	rows, err := db.QueryContext(ctx, `SELECT id, nome, categoria, icone, endereco, latitude, longitude, url
-		FROM osm_pontos_interesse WHERE latitude BETWEEN $1 AND $2 AND longitude BETWEEN $3 AND $4`,
-		lat-0.11, lat+0.11, lon-0.12, lon+0.12)
+		FROM osm_pontos_interesse`)
 	if err != nil {
 		return nil, err
 	}
@@ -246,9 +245,6 @@ func localOSMNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]nearby
 		}
 		point.MapsURL = googleMapsSearchURL(fmt.Sprintf("%.7f,%.7f", point.Latitude, point.Longitude))
 		point.DistanceKm = geoDistanceKm(lat, lon, point.Latitude, point.Longitude)
-		if point.DistanceKm > float64(nearbyRadiusMeters)/1000 {
-			continue
-		}
 		point.Source = "osm"
 		points = append(points, point)
 	}

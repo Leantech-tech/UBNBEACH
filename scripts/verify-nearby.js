@@ -28,7 +28,7 @@ async function main() {
     if (String(url).includes('22222222-2222-2222-2222-222222222222/pontos-proximos')) return { ok: false, status: 422 };
     if (String(url).includes('/pontos-proximos')) return { ok: true, json: async () => ({
       limited: false, points: [
-        { id: 'one', name: 'Farmácia próxima', category: 'Farmácias', icon: 'pharmacy', address: 'Rua Exemplo', source: 'osm', osmUrl: 'https://www.openstreetmap.org/node/123' },
+        { id: 'one', name: 'Farmácia próxima', category: 'Farmácias', icon: 'pharmacy', address: 'Rua Exemplo', source: 'osm', googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=Farmacia' },
         { id: 'two', name: '<script>malicioso</script>', category: 'Restaurantes', icon: 'restaurant' },
       ],
     }) };
@@ -48,7 +48,8 @@ async function main() {
   if (!calls.some((url) => url.includes('11111111-1111-1111-1111-111111111111/pontos-proximos'))) throw new Error('popup did not fetch nearby places');
   const popup = document.querySelector('.modal-nearby');
   if (!popup || !popup.textContent.includes('Farmácia próxima')) throw new Error('popup did not show places');
-  if (!popup.textContent.includes('OpenStreetMap') || !popup.querySelector('a[href="https://www.openstreetmap.org/node/123"]')) throw new Error('OSM attribution or map link missing');
+  if (!popup.textContent.includes('OpenStreetMap') || !popup.querySelector('.nearby-map-link[href^="https://www.google.com/maps/"]')) throw new Error('OSM attribution or map link missing');
+  if (document.querySelector('.nearby-attractions')?.textContent.includes('10 km') || popup.textContent.includes('10 km')) throw new Error('outdated radius description remains');
   if (popup.querySelector('script, .nearby-dist, iframe')) throw new Error('unsafe content or hidden location exposed');
   const filter = popup.querySelector('[data-nearby-category]');
   filter.value = 'Farmácias';
@@ -64,7 +65,7 @@ async function main() {
   document.querySelector('[data-nearby-open]').click();
   await pause(50);
   if (!document.querySelector('.modal-nearby')?.textContent.includes('é preciso cadastrar a localização')) throw new Error('missing location message absent');
-  console.log('PASS popup opens on click, radius source, filtering and private location');
+  console.log('PASS popup opens on click, filtering, map links, and private location');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
