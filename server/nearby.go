@@ -71,7 +71,7 @@ func (a *App) listNearbyPlaces(w http.ResponseWriter, r *http.Request) {
 	if searchErr != nil {
 		log.Printf("AVISO: catálogo local de pontos indisponível: %v", searchErr)
 	}
-	combined := mergeNearbyPlaces(places, registered)
+	combined := finalizeNearbyPlaces(mergeNearbyPlaces(places, registered), verifiedNearby(lat.Float64, lon.Float64))
 	writeJSON(w, http.StatusOK, map[string]any{
 		"radiusKm": nearbyRadiusKm,
 		"points":   publicNearbyPlaces(combined, hidden),
@@ -224,6 +224,52 @@ func mergeNearbyPlaces(osm, registered []nearbyPlace) []nearbyPlace {
 			out = append(out, point)
 		}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].DistanceKm == out[j].DistanceKm {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].DistanceKm < out[j].DistanceKm
+	})
+	return out
+}
+
+// The local OSM catalog does not include every business. Keep this verified
+// location independent of its weekly import, and suppress incorrect or stale
+// entries from either source before returning results to visitors.
+func verifiedNearby(lat, lon float64) []nearbyPlace {
+	const marketLat, marketLon = -23.4872732, -45.1037428
+	distance := geoDistanceKm(lat, lon, marketLat, marketLon)
+	if !withinNearbyRadius(distance) {
+		return nil
+	}
+	return []nearbyPlace{{
+		ID: "verified:supermercado-do-pai-ubatuba", Name: "Supermercado do PAI",
+		Category: "Mercados", Icon: "cart", Source: "verified",
+		Address:  "Av. Marginal, 2304, Perequê-Mirim, Ubatuba, SP",
+		Latitude: marketLat, Longitude: marketLon, DistanceKm: distance,
+		MapsURL: googleMapsURLForPlace("ChIJ_ZzTqUlRzZQRrv9JoQZmjlI", "Supermercado do PAI", "Av. Marginal, 2304, Perequê-Mirim, Ubatuba, SP", marketLat, marketLon),
+	}}
+}
+
+func excludedNearbyName(name string) bool {
+	compact := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), " ", "")
+	return strings.HasPrefix(compact, "pcnitrocelular")
+}
+
+func isSupermercadoDoPai(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	return strings.HasPrefix(name, "supermercado do pai") || strings.HasPrefix(name, "mercado do pai")
+}
+
+func finalizeNearbyPlaces(places, verified []nearbyPlace) []nearbyPlace {
+	out := make([]nearbyPlace, 0, len(places)+len(verified))
+	for _, point := range places {
+		if excludedNearbyName(point.Name) || isSupermercadoDoPai(point.Name) {
+			continue
+		}
+		out = append(out, point)
+	}
+	out = append(out, verified...)
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].DistanceKm == out[j].DistanceKm {
 			return out[i].Name < out[j].Name

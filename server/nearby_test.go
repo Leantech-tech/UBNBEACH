@@ -103,6 +103,29 @@ func TestNearbyRadiusAndProximityOrder(t *testing.T) {
 	}
 }
 
+func TestVerifiedMarketReplacesUnreliableEntriesAndKeepsRadius(t *testing.T) {
+	verified := verifiedNearby(-23.488, -45.104)
+	if len(verified) != 1 || verified[0].Category != "Mercados" || verified[0].DistanceKm <= 0 || verified[0].DistanceKm >= 5 {
+		t.Fatalf("market in Perequê-Mirim should be within 5 km: %+v", verified)
+	}
+	marketURL, err := url.Parse(verified[0].MapsURL)
+	if err != nil || marketURL.Query().Get("query_place_id") != "ChIJ_ZzTqUlRzZQRrv9JoQZmjlI" {
+		t.Fatalf("market URL must open its verified Google Maps place: %+v (%v)", verified[0], err)
+	}
+	if far := verifiedNearby(-23.6, -45.1); len(far) != 0 {
+		t.Fatalf("market outside 5 km must not appear: %+v", far)
+	}
+	places := []nearbyPlace{
+		{ID: "bad", Name: "PcNitro Celular Informatica e Tv", DistanceKm: 0.01},
+		{ID: "old-market", Name: "Mercado do Pai", DistanceKm: 0.03},
+		{ID: "other", Name: "Mercadinho do Pier", DistanceKm: 0.05},
+	}
+	got := finalizeNearbyPlaces(places, verified)
+	if len(got) != 2 || got[0].ID != "other" || got[1].ID != verified[0].ID {
+		t.Fatalf("bad or duplicate point survived, or proximity order changed: %+v", got)
+	}
+}
+
 func TestNearbyResponseCannotBePubliclyCached(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/imoveis/11111111-1111-1111-1111-111111111111/pontos-proximos", nil)

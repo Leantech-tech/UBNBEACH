@@ -44,7 +44,8 @@ func TestNormalizeOSMElementsRejectsAreaCenters(t *testing.T) {
 		{"type":"node","id":5,"lat":-23.504,"lon":-45.1,"tags":{"name":"Loja Azul","shop":"clothes"}},
 		{"type":"node","id":6,"lat":-23.5,"lon":-45.1,"tags":{"shop":"clothes"}},
 		{"type":"node","id":7,"lat":-23.5,"lon":-45.1,"tags":{"name":"Rua","highway":"residential"}},
-		{"type":"relation","id":8,"center":{"lat":-23.505,"lon":-45.103},"tags":{"name":"Parque Amplo","leisure":"park"}}
+		{"type":"relation","id":8,"center":{"lat":-23.505,"lon":-45.103},"tags":{"name":"Parque Amplo","leisure":"park"}},
+		{"type":"node","id":9,"lat":-23.48297,"lon":-45.101916,"tags":{"name":"PcNitro Celular Informatica e Tv","shop":"electronics"}}
 	]}`
 	var response struct {
 		Elements []osmElement `json:"elements"`

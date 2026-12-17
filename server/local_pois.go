@@ -173,7 +173,7 @@ func normalizeOSMElements(elements []osmElement) []nearbyPlace {
 		if name == "" {
 			name = strings.TrimSpace(element.Tags["name:pt"])
 		}
-		if name == "" {
+		if name == "" || excludedNearbyName(name) {
 			continue
 		}
 		category, icon := osmCategory(element.Tags)
