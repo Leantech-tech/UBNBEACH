@@ -180,6 +180,9 @@ func normalizeOSMElements(elements []osmElement) []nearbyPlace {
 		if category == "" {
 			continue
 		}
+		if category == "Mercados" && strings.EqualFold(name, "Hans Staden") {
+			continue
+		}
 		lat, lon := element.Lat, element.Lon
 		if element.Center != nil {
 			lat, lon = element.Center.Lat, element.Center.Lon

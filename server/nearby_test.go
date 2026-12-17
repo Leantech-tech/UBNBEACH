@@ -105,24 +105,40 @@ func TestNearbyRadiusAndProximityOrder(t *testing.T) {
 
 func TestVerifiedMarketReplacesUnreliableEntriesAndKeepsRadius(t *testing.T) {
 	verified := verifiedNearby(-23.488, -45.104)
-	if len(verified) != 1 || verified[0].Category != "Mercados" || verified[0].DistanceKm <= 0 || verified[0].DistanceKm >= 5 {
-		t.Fatalf("market in Perequê-Mirim should be within 5 km: %+v", verified)
+	if len(verified) != 3 {
+		t.Fatalf("the three local markets should be within 5 km: %+v", verified)
 	}
-	marketURL, err := url.Parse(verified[0].MapsURL)
-	if err != nil || marketURL.Query().Get("query_place_id") != "ChIJ_ZzTqUlRzZQRrv9JoQZmjlI" {
-		t.Fatalf("market URL must open its verified Google Maps place: %+v (%v)", verified[0], err)
+	placeIDs := map[string]string{
+		"verified:supermercado-do-pai-ubatuba": "ChIJ_ZzTqUlRzZQRrv9JoQZmjlI",
+		"verified:mercado-laras-enseada":       "ChIJydJfG6tXzZQR49rK-cR-tvA",
+		"verified:conde-supermercado-enseada":  "ChIJ22AS79BRzZQR57K4M5kuvE4",
+	}
+	for _, market := range verified {
+		marketURL, err := url.Parse(market.MapsURL)
+		if err != nil || marketURL.Query().Get("query_place_id") != placeIDs[market.ID] || market.Category != "Mercados" || market.DistanceKm <= 0 || market.DistanceKm >= 5 {
+			t.Fatalf("market must open its verified Maps place within 5 km: %+v (%v)", market, err)
+		}
 	}
 	if far := verifiedNearby(-23.6, -45.1); len(far) != 0 {
 		t.Fatalf("market outside 5 km must not appear: %+v", far)
 	}
 	places := []nearbyPlace{
 		{ID: "bad", Name: "PcNitro Celular Informatica e Tv", DistanceKm: 0.01},
+		{ID: "staden", Name: "Hans Staden", Category: "Mercados", DistanceKm: 0.02},
 		{ID: "old-market", Name: "Mercado do Pai", DistanceKm: 0.03},
 		{ID: "other", Name: "Mercadinho do Pier", DistanceKm: 0.05},
+		{ID: "old-laras", Name: "Lara's Mercadinho e Sorveteria", DistanceKm: 0.06},
+		{ID: "old-conde", Name: "Conde Supermercado 6", Category: "Mercados", DistanceKm: 0.07},
+		{ID: "generic-conde", Name: "Conde Supermercados", Category: "Mercados", Latitude: -23.4900679, Longitude: -45.0884864, DistanceKm: 0.08},
 	}
 	got := finalizeNearbyPlaces(places, verified)
-	if len(got) != 2 || got[0].ID != "other" || got[1].ID != verified[0].ID {
+	if len(got) != 4 || got[0].ID != "other" {
 		t.Fatalf("bad or duplicate point survived, or proximity order changed: %+v", got)
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i].DistanceKm < got[i-1].DistanceKm {
+			t.Fatalf("markets must be ordered by distance: %+v", got)
+		}
 	}
 }
 

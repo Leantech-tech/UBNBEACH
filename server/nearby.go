@@ -237,18 +237,27 @@ func mergeNearbyPlaces(osm, registered []nearbyPlace) []nearbyPlace {
 // location independent of its weekly import, and suppress incorrect or stale
 // entries from either source before returning results to visitors.
 func verifiedNearby(lat, lon float64) []nearbyPlace {
-	const marketLat, marketLon = -23.4872732, -45.1037428
-	distance := geoDistanceKm(lat, lon, marketLat, marketLon)
-	if !withinNearbyRadius(distance) {
-		return nil
+	markets := []struct {
+		id, name, address, placeID string
+		latitude, longitude        float64
+	}{
+		{"verified:supermercado-do-pai-ubatuba", "Supermercado do PAI", "Av. Marginal, 2304, Perequê-Mirim, Ubatuba, SP", "ChIJ_ZzTqUlRzZQRrv9JoQZmjlI", -23.4872732, -45.1037428},
+		{"verified:mercado-laras-enseada", "Mercado Lara's", "Av. Marginal, 778, Enseada, Ubatuba, SP", "ChIJydJfG6tXzZQR49rK-cR-tvA", -23.4902151, -45.0872684},
+		{"verified:conde-supermercado-enseada", "Conde Supermercado 6", "Av. Marginal, 858, Enseada, Ubatuba, SP", "ChIJ22AS79BRzZQR57K4M5kuvE4", -23.4900679, -45.0884864},
 	}
-	return []nearbyPlace{{
-		ID: "verified:supermercado-do-pai-ubatuba", Name: "Supermercado do PAI",
-		Category: "Mercados", Icon: "cart", Source: "verified",
-		Address:  "Av. Marginal, 2304, Perequê-Mirim, Ubatuba, SP",
-		Latitude: marketLat, Longitude: marketLon, DistanceKm: distance,
-		MapsURL: googleMapsURLForPlace("ChIJ_ZzTqUlRzZQRrv9JoQZmjlI", "Supermercado do PAI", "Av. Marginal, 2304, Perequê-Mirim, Ubatuba, SP", marketLat, marketLon),
-	}}
+	verified := make([]nearbyPlace, 0, len(markets))
+	for _, market := range markets {
+		distance := geoDistanceKm(lat, lon, market.latitude, market.longitude)
+		if !withinNearbyRadius(distance) {
+			continue
+		}
+		verified = append(verified, nearbyPlace{
+			ID: market.id, Name: market.name, Category: "Mercados", Icon: "cart", Source: "verified",
+			Address: market.address, Latitude: market.latitude, Longitude: market.longitude, DistanceKm: distance,
+			MapsURL: googleMapsURLForPlace(market.placeID, market.name, market.address, market.latitude, market.longitude),
+		})
+	}
+	return verified
 }
 
 func excludedNearbyName(name string) bool {
@@ -256,15 +265,31 @@ func excludedNearbyName(name string) bool {
 	return strings.HasPrefix(compact, "pcnitrocelular")
 }
 
-func isSupermercadoDoPai(name string) bool {
+func isVerifiedMarketName(name string) bool {
 	name = strings.ToLower(strings.TrimSpace(name))
-	return strings.HasPrefix(name, "supermercado do pai") || strings.HasPrefix(name, "mercado do pai")
+	name = strings.ReplaceAll(name, "’", "'")
+	name = strings.ReplaceAll(name, "''", "'")
+	return strings.HasPrefix(name, "supermercado do pai") || strings.HasPrefix(name, "mercado do pai") ||
+		strings.HasPrefix(name, "mercado lara's") || strings.HasPrefix(name, "mercadinho lara's") ||
+		strings.HasPrefix(name, "lara's mercadinho") || strings.HasPrefix(name, "conde supermercado 6") ||
+		strings.HasPrefix(name, "conde supermercado - enseada")
+}
+
+func isDuplicateVerifiedMarket(point nearbyPlace) bool {
+	if isVerifiedMarketName(point.Name) {
+		return true
+	}
+	return point.Category == "Mercados" &&
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(point.Name)), "conde supermercado") &&
+		geoDistanceKm(point.Latitude, point.Longitude, -23.4900679, -45.0884864) < 0.2
 }
 
 func finalizeNearbyPlaces(places, verified []nearbyPlace) []nearbyPlace {
 	out := make([]nearbyPlace, 0, len(places)+len(verified))
 	for _, point := range places {
-		if excludedNearbyName(point.Name) || isSupermercadoDoPai(point.Name) {
+		if excludedNearbyName(point.Name) ||
+			(point.Category == "Mercados" && strings.EqualFold(strings.TrimSpace(point.Name), "Hans Staden")) ||
+			isDuplicateVerifiedMarket(point) {
 			continue
 		}
 		out = append(out, point)
