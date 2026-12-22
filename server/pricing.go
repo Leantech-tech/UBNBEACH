@@ -61,7 +61,7 @@ type availabilityResponse struct {
 	Packages []quotePackage   `json:"packages"`
 }
 
-func (a *App) loadBookingProperty(r *http.Request, id, whatsapp string) (bookingProperty, error) {
+func (a *App) loadBookingProperty(r *http.Request, id, empresaID string) (bookingProperty, error) {
 	var out bookingProperty
 	out.ID = id
 	var capacidade, minStay sql.NullInt64
@@ -79,11 +79,8 @@ func (a *App) loadBookingProperty(r *http.Request, id, whatsapp string) (booking
 	}
 	out.Capacity = int(capacidade.Int64)
 	out.MinStay = max(1, int(minStay.Int64))
-	if strings.TrimSpace(whatsapp) != "" {
-		owner, ok := a.resolveEmpresa(r, whatsapp)
-		if !ok || owner != out.EmpresaID {
-			return bookingProperty{}, sql.ErrNoRows
-		}
+	if empresaID != "" && empresaID != out.EmpresaID {
+		return bookingProperty{}, sql.ErrNoRows
 	}
 	return out, nil
 }
@@ -250,7 +247,12 @@ func (a *App) getAvailability(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return
 	}
-	property, err := a.loadBookingProperty(r, id, r.URL.Query().Get("whatsapp"))
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
+	property, err := a.loadBookingProperty(r, id, empresaID)
 	if err != nil {
 		writeBookingPropertyError(w, err)
 		return
@@ -312,7 +314,12 @@ func (a *App) getStayQuote(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	property, err := a.loadBookingProperty(r, id, r.URL.Query().Get("whatsapp"))
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
+	property, err := a.loadBookingProperty(r, id, empresaID)
 	if err != nil {
 		writeBookingPropertyError(w, err)
 		return

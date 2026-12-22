@@ -21,16 +21,17 @@ const statusCancelada = "CANCELADA"
 
 // ReservaInput é o payload do site para criar uma pré-reserva.
 type ReservaInput struct {
-	ImovelID        string  `json:"imovelId"`
-	ClienteID       string  `json:"clienteId"`
-	EmpresaWhatsApp string  `json:"empresa"`
-	Entrada         string  `json:"entrada"` // YYYY-MM-DD
-	Saida           string  `json:"saida"`   // YYYY-MM-DD
-	Hospedes        int     `json:"hospedes"`
-	ValorDiaria     float64 `json:"valorDiaria"`
-	TaxaLimpeza     float64 `json:"taxaLimpeza"`
-	ValorTotal      float64 `json:"valorTotal"`
-	Observacoes     string  `json:"observacoes"`
+	ImovelID    string  `json:"imovelId"`
+	ClienteID   string  `json:"clienteId"`
+	Empresa     string  `json:"empresa"`
+	EmpresaID   string  `json:"empresaId"`
+	Entrada     string  `json:"entrada"` // YYYY-MM-DD
+	Saida       string  `json:"saida"`   // YYYY-MM-DD
+	Hospedes    int     `json:"hospedes"`
+	ValorDiaria float64 `json:"valorDiaria"`
+	TaxaLimpeza float64 `json:"taxaLimpeza"`
+	ValorTotal  float64 `json:"valorTotal"`
+	Observacoes string  `json:"observacoes"`
 }
 
 // createReserva grava a pré-reserva feita no site na tabela compartilhada
@@ -64,7 +65,15 @@ func (a *App) createReserva(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	property, err := a.loadBookingProperty(r, input.ImovelID, input.EmpresaWhatsApp)
+	var empresaID string
+	if input.EmpresaID != "" || input.Empresa != "" {
+		empresaID, err = a.empresaDoPayload(r, input.EmpresaID, input.Empresa)
+		if err != nil {
+			writeEmpresaError(w, err)
+			return
+		}
+	}
+	property, err := a.loadBookingProperty(r, input.ImovelID, empresaID)
 	if err != nil {
 		writeBookingPropertyError(w, err)
 		return
@@ -161,8 +170,9 @@ func (a *App) createReserva(w http.ResponseWriter, r *http.Request) {
 
 // ReservaCancelInput é o payload para cancelar uma pré-reserva feita pelo site.
 type ReservaCancelInput struct {
-	ID              string `json:"id"`
-	EmpresaWhatsApp string `json:"empresa"`
+	ID        string `json:"id"`
+	Empresa   string `json:"empresa"`
+	EmpresaID string `json:"empresaId"`
 }
 
 // cancelReserva marca uma pré-reserva do site como CANCELADA na tabela
@@ -186,14 +196,15 @@ func (a *App) cancelReserva(w http.ResponseWriter, r *http.Request) {
 
 	// Com vínculo na URL o cancelamento fica limitado à empresa; no
 	// catálogo (sem empresa) o id da pré-reserva já identifica o registro.
-	query := `UPDATE reservas SET status = $2, alterado_em = NOW() WHERE id = $1::uuid`
-	args := []any{input.ID, statusCancelada}
-	if empresaID, ok := a.resolveEmpresa(r, input.EmpresaWhatsApp); ok {
-		query += ` AND empresa_id = $3::uuid`
-		args = append(args, empresaID)
+	empresaID, err := a.empresaDoPayload(r, input.EmpresaID, input.Empresa)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
 	}
 
-	res, err := a.DB().ExecContext(r.Context(), query, args...)
+	res, err := a.DB().ExecContext(r.Context(), `
+		UPDATE reservas SET status = $2, alterado_em = NOW()
+		WHERE id = $1::uuid AND empresa_id = $3::uuid`, input.ID, statusCancelada, empresaID)
 	if err != nil {
 		respondError(w, err)
 		return

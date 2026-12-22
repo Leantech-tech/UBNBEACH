@@ -9,7 +9,7 @@ import {
   amenityIcon,
   formatGuests,
   plural,
-  linkedWhatsApp,
+  linkedCompany,
 } from './utils.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -223,7 +223,7 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
             <h3>${esc(apartment.name)}</h3>
             <p class="detail-location">${ICONS.pin}<span>${esc(apartment.location)}</span></p>
             ${
-              !linkedWhatsApp() && apartment.empresaNome
+              !linkedCompany() && apartment.empresaNome
                 ? `<p class="detail-empresa">${ICONS.building}<span>Anunciado por ${esc(apartment.empresaNome)}</span></p>`
                 : ''
             }

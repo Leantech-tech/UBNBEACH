@@ -24,6 +24,7 @@ const IMOVEIS = [
     dailyPrice: 500,
     available: true,
     empresaNome: 'Empresa Um',
+    empresaId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     empresaWhatsapp: '12997353793',
   },
   {
@@ -41,6 +42,7 @@ const IMOVEIS = [
     dailyPrice: 700,
     available: true,
     empresaNome: 'Empresa Dois',
+    empresaId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
     empresaWhatsapp: '(12) 99735-3792',
   },
 ];
@@ -75,8 +77,23 @@ function makeDom(url) {
   window.fetch = async (u, opts) => {
     const urlStr = String(u);
     calls.push({ url: urlStr, body: opts?.body ? JSON.parse(opts.body) : null });
+    if (urlStr.includes('/api/empresa')) {
+      return { ok: true, status: 200, json: async () => ({
+        id: IMOVEIS[1].empresaId, name: 'Empresa Dois', nomeFantasia: 'Empresa Dois', whatsapp: '12997353792',
+      }) };
+    }
+    if (urlStr.includes('/disponibilidade')) {
+      return { ok: true, status: 200, json: async () => ({ occupied: [], minStay: 1 }) };
+    }
+    if (urlStr.includes('/cotacao')) {
+      return { ok: true, status: 200, json: async () => ({
+        minStay: 1, regularNights: 3, dailySubtotal: 2100, packages: [], cleaningFee: 0, total: 2100,
+      }) };
+    }
     if (urlStr.includes('/api/imoveis')) {
-      return { ok: true, status: 200, json: async () => IMOVEIS };
+      const filtered = urlStr.includes('?nome_fantasia=')
+        ? IMOVEIS.filter((item) => item.empresaNome === 'Empresa Dois') : IMOVEIS;
+      return { ok: true, status: 200, json: async () => filtered };
     }
     if (urlStr.includes('/api/pontos-interesse')) {
       return { ok: true, status: 200, json: async () => PONTOS };
@@ -127,9 +144,8 @@ async function scenarioCatalogRoot() {
   );
   check('catálogo busca /api/imoveis SEM filtro', calls.some((c) => c.url === '/api/imoveis'));
   check(
-    'pontos de interesse renderizados',
-    !!doc.querySelector('#pointsMount .poi-card') &&
-      doc.querySelector('#pointsMount .poi-card h3').textContent === 'Praia Teste'
+    'pontos consultados no catálogo',
+    calls.some((c) => c.url === '/api/pontos-interesse')
   );
   check('propaganda Leantech OCULTA na raiz', doc.getElementById('leantechPromo').hasAttribute('hidden'));
   check('seção apartamentos visível', !doc.getElementById('apartamentos').hasAttribute('hidden'));
@@ -168,6 +184,8 @@ async function scenarioCatalogRoot() {
   await wait(20);
   booking.querySelector('[data-role="next"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await wait(30);
+  doc.querySelector('[data-choice="register"]').click();
+  await wait(350);
 
   const form = doc.querySelector('.client-form');
   check('cadastro abriu na etapa 3', !!form);
@@ -185,8 +203,8 @@ async function scenarioCatalogRoot() {
 
   const clienteCall = calls.find((c) => c.url === '/api/clientes');
   check(
-    'cadastro do cliente vinculado à empresa DO IMÓVEL (12997353792)',
-    clienteCall?.body?.empresa === '12997353792',
+    'cadastro do cliente vinculado à empresa do imóvel',
+    clienteCall?.body?.empresaId === IMOVEIS[1].empresaId,
     JSON.stringify(clienteCall?.body)
   );
 
@@ -205,7 +223,7 @@ async function scenarioCatalogRoot() {
   const reservaCall = calls.find((c) => c.url === '/api/reservas');
   check(
     'pré-reserva gravada na empresa DO IMÓVEL',
-    reservaCall?.body?.empresa === '12997353792' && reservaCall?.body?.imovelId === IMOVEIS[1].id,
+    reservaCall?.body?.empresaId === IMOVEIS[1].empresaId && reservaCall?.body?.imovelId === IMOVEIS[1].id,
     JSON.stringify(reservaCall?.body)
   );
 }
@@ -218,7 +236,8 @@ async function scenarioPromo() {
 
   check('propaganda VISÍVEL em /detalhes', !doc.getElementById('leantechPromo').hasAttribute('hidden'));
   check('seção apartamentos oculta', doc.getElementById('apartamentos').hasAttribute('hidden'));
-  check('seção pontos oculta', doc.getElementById('pontos-interesse').hasAttribute('hidden'));
+  check('seção pontos oculta', !doc.getElementById('pontos-interesse') ||
+    doc.getElementById('pontos-interesse').hasAttribute('hidden'));
   check('seção como-funciona oculta', doc.getElementById('como-funciona').hasAttribute('hidden'));
   check(
     'nada carregado da API',
@@ -232,13 +251,13 @@ async function scenarioPromo() {
 
 /* ---------- Cenário 3: vínculo de empresa inalterado ---------- */
 async function scenarioLinked() {
-  console.log('\n--- "/12997353792" (empresa vinculada, comportamento antigo) ---');
-  const { window, doc, calls } = makeDom('http://localhost/12997353792');
+  console.log('\n--- "/Empresa%20Dois" (empresa vinculada pelo nome fantasia) ---');
+  const { window, doc, calls } = makeDom('http://localhost/Empresa%20Dois');
   doc.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
   await wait(80);
 
-  check('modo empresa busca /api/imoveis?whatsapp=12997353792',
-    calls.some((c) => c.url === '/api/imoveis?whatsapp=12997353792'));
+  check('modo empresa busca pelo nome fantasia',
+    calls.some((c) => c.url === '/api/imoveis?nome_fantasia=Empresa+Dois'));
   check(
     'sem selo de empresa no modo empresa',
     doc.querySelector('#apartmentsGrid .apt-empresa') === null

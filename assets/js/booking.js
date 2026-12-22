@@ -13,7 +13,7 @@ import {
   buildWhatsAppLink,
   buildBookingMessage,
   bookingPrice,
-  linkedWhatsApp,
+  linkedCompany,
   normalizeWhatsAppNumber,
 } from './utils.js';
 
@@ -106,9 +106,10 @@ function localQuote(apartment, nights, minStay) {
 }
 
 export function openBooking(apartment) {
-  const empresaDigits = String(apartment.empresaWhatsapp ?? '').replace(/\D/g, '');
-  const ownerNumber = normalizeWhatsAppNumber(apartment.empresaWhatsapp) || SITE_CONFIG.whatsappNumber;
+  const empresaId = apartment.empresaId || linkedCompany()?.id || '';
   const realProperty = isUUID(apartment.id);
+  const ownerNumber = normalizeWhatsAppNumber(apartment.empresaWhatsapp) ||
+    (realProperty ? '' : SITE_CONFIG.whatsappNumber);
   const fallbackMinStay = Math.max(1, Number(apartment.minStay) || 1);
 
   const state = {
@@ -156,8 +157,7 @@ export function openBooking(apartment) {
   const foot = modal.body.querySelector('[data-role="foot"]');
 
   function companyQuery() {
-    const number = linkedWhatsApp() || empresaDigits;
-    return number ? '&whatsapp=' + encodeURIComponent(number) : '';
+    return empresaId ? '&empresa_id=' + encodeURIComponent(empresaId) : '';
   }
 
   function currentQuote() {
@@ -413,6 +413,7 @@ export function openBooking(apartment) {
   }
 
   function summaryNote() {
+    if (!ownerNumber) return 'O WhatsApp desta empresa ainda não foi cadastrado.';
     if (state.priceConfirmationRequired) {
       return 'O valor foi atualizado. Confira o novo total e confirme para continuar.';
     }
@@ -426,6 +427,7 @@ export function openBooking(apartment) {
   }
 
   function buttonLabel() {
+    if (!ownerNumber) return 'Contato indisponível';
     if (state.reservaSaving) return 'Confirmando valor...';
     if (state.priceConfirmationRequired) return 'Confirmar novo total e continuar';
     if (state.anonymous) return 'Enviar pedido pelo WhatsApp';
@@ -437,7 +439,7 @@ export function openBooking(apartment) {
     const button = body.querySelector('[data-role="wa"]');
     if (!button) return;
     button.innerHTML = ICONS.whatsapp + ' ' + buttonLabel();
-    button.disabled = state.reservaSaving;
+    button.disabled = state.reservaSaving || !ownerNumber;
     const note = body.querySelector('[data-role="wa-note"]');
     if (note) note.textContent = summaryNote();
   }
@@ -471,6 +473,7 @@ export function openBooking(apartment) {
 
     if (
       promptChoice &&
+      ownerNumber &&
       !state.registered &&
       !state.anonymous &&
       !state.clientChoicePrompted
@@ -516,7 +519,7 @@ export function openBooking(apartment) {
   function openClientFormOnce() {
     if (document.querySelector('.client-form')) return;
     openClientForm({
-      empresa: linkedWhatsApp() || empresaDigits || null,
+      empresaId,
       onDone: (cliente) => {
         state.registered = true;
         state.anonymous = false;
@@ -528,6 +531,7 @@ export function openBooking(apartment) {
   }
 
   async function handleBookingContinue() {
+    if (!ownerNumber) return;
     if (!state.registered && !state.anonymous) {
       openClientChoiceOnce();
       return;
@@ -604,7 +608,7 @@ export function openBooking(apartment) {
           body: JSON.stringify({
             imovelId: apartment.id,
             clienteId: cliente.id,
-            empresa: linkedWhatsApp() || empresaDigits || null,
+            empresaId,
             entrada: isoDate(state.checkIn),
             saida: isoDate(state.checkOut),
             hospedes: state.guests,
@@ -662,7 +666,7 @@ export function openBooking(apartment) {
       await fetch('/api/reservas/cancelar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, empresa: linkedWhatsApp() || empresaDigits || null }),
+        body: JSON.stringify({ id, empresaId }),
       });
     } catch {
       // O fluxo pode continuar pelo WhatsApp se o app estiver indisponível.

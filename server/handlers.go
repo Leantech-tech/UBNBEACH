@@ -57,6 +57,7 @@ type ImovelDTO struct {
 	SmokingAllowed   bool       `json:"smokingAllowed"`
 	HouseRules       string     `json:"houseRules"`
 	EmpresaNome      string     `json:"empresaNome"`
+	EmpresaID        string     `json:"empresaId"`
 	EmpresaWhats     string     `json:"empresaWhatsapp"`
 }
 
@@ -132,9 +133,8 @@ type PontosInteresseResponse struct {
 }
 
 // listPontosInteresse retorna as categorias ativas e os pontos de
-// interesse ativos e publicados da empresa vinculada via WhatsApp
-// (?whatsapp=...). Sem ?whatsapp= (ou sem correspondência), agrega as
-// categorias e pontos de todas as empresas (catálogo público).
+// interesse ativos e publicados da empresa vinculada pelo nome fantasia.
+// Sem vínculo, agrega as categorias e pontos de todas as empresas.
 func (a *App) listPontosInteresse(w http.ResponseWriter, r *http.Request) {
 	if a.DB() == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "banco de dados indisponível"})
@@ -146,7 +146,11 @@ func (a *App) listPontosInteresse(w http.ResponseWriter, r *http.Request) {
 		Points:     []PontoInteresseDTO{},
 	}
 
-	empresaID, _ := a.resolveEmpresa(r, r.URL.Query().Get("whatsapp"))
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
 
 	catRows, err := a.DB().QueryContext(r.Context(), `
 		SELECT id, coalesce(nome, ''), coalesce(slug, ''), coalesce(icone, ''), coalesce(ordem, 999)
@@ -227,40 +231,44 @@ func (a *App) listPontosInteresse(w http.ResponseWriter, r *http.Request) {
 
 // EmpresaDTO expõe os dados públicos da empresa vinculada ao site.
 type EmpresaDTO struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	LegalName string `json:"legalName"`
-	WhatsApp  string `json:"whatsapp"`
-	Email     string `json:"email"`
-	Address   string `json:"address"`
-	City      string `json:"city"`
-	State     string `json:"state"`
-	Logo      string `json:"logo"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	NomeFantasia string `json:"nomeFantasia"`
+	LegalName    string `json:"legalName"`
+	WhatsApp     string `json:"whatsapp"`
+	Email        string `json:"email"`
+	Address      string `json:"address"`
+	City         string `json:"city"`
+	State        string `json:"state"`
+	Logo         string `json:"logo"`
 }
 
-// getEmpresa retorna os dados públicos da empresa vinculada via
-// WhatsApp (?whatsapp=...). Sem correspondência, 404.
+// getEmpresa retorna os dados públicos da empresa vinculada pelo nome fantasia.
 func (a *App) getEmpresa(w http.ResponseWriter, r *http.Request) {
 	if a.DB() == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "banco de dados indisponível"})
 		return
 	}
 
-	empresaID, ok := a.resolveEmpresa(r, r.URL.Query().Get("whatsapp"))
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "empresa não encontrada"})
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
+	if empresaID == "" {
+		writeEmpresaError(w, sql.ErrNoRows)
 		return
 	}
 
 	var e EmpresaDTO
-	err := a.DB().QueryRowContext(r.Context(), `
+	err = a.DB().QueryRowContext(r.Context(), `
 		SELECT id, coalesce(nullif(nome_fantasia, ''), razao_social, ''),
-		       coalesce(razao_social, ''), coalesce(whatsapp, ''),
+		       coalesce(razao_social, ''), coalesce(whatsapp, ''), coalesce(nome_fantasia, ''),
 		       coalesce(email, ''), coalesce(endereco, ''),
 		       coalesce(cidade, ''), coalesce(uf, ''), coalesce(logotipo_url, '')
 		FROM empresas
 		WHERE id = $1::uuid`, empresaID).Scan(
-		&e.ID, &e.Name, &e.LegalName, &e.WhatsApp,
+		&e.ID, &e.Name, &e.LegalName, &e.WhatsApp, &e.NomeFantasia,
 		&e.Email, &e.Address, &e.City, &e.State, &e.Logo,
 	)
 	if err != nil {
@@ -270,9 +278,8 @@ func (a *App) getEmpresa(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, e)
 }
 
-// listImoveis retorna os imóveis ativos da empresa vinculada via
-// WhatsApp (?whatsapp=...). Sem ?whatsapp= (ou sem correspondência),
-// retorna o catálogo público: imóveis ativos de todas as empresas,
+// listImoveis retorna os imóveis ativos da empresa vinculada pelo nome
+// fantasia. Sem vínculo, retorna o catálogo público de todas as empresas,
 // cada um com os dados da empresa proprietária (empresaNome e
 // empresaWhatsapp) para o frontend direcionar a reserva.
 func (a *App) listImoveis(w http.ResponseWriter, r *http.Request) {
@@ -280,7 +287,11 @@ func (a *App) listImoveis(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "banco de dados indisponível"})
 		return
 	}
-	empresaID, _ := a.resolveEmpresa(r, r.URL.Query().Get("whatsapp"))
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
 
 	imoveis, err := a.fetchImoveis(r, "", empresaID)
 	if err != nil {
@@ -302,8 +313,12 @@ func (a *App) getImovel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	empresaID, ok := a.resolveEmpresa(r, r.URL.Query().Get("whatsapp"))
-	if !ok {
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
+	if empresaID == "" {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return
 	}
@@ -332,32 +347,13 @@ const imoveisQuery = `
 	       i.aceita_animais, i.permite_eventos, i.permite_fumar,
 	       i.regras_adicionais,
 	       coalesce(nullif(e.nome_fantasia, ''), e.razao_social, ''),
-	       coalesce(e.whatsapp, '')
+	       coalesce(e.whatsapp, ''), e.id::text
 	FROM imoveis i
 	JOIN empresas e ON e.id = i.empresa_id
 	WHERE i.status = 'ATIVO'
 	  AND ($1 = '' OR i.id = $1::uuid)
 	  AND ($2 = '' OR i.empresa_id = $2::uuid)
 	ORDER BY i.codigo`
-
-// resolveEmpresa encontra a empresa pelo número de WhatsApp (somente
-// dígitos, tolerando máscara/prefixo no cadastro). Sem correspondência,
-// ok == false e nenhum dado deve ser exposto.
-func (a *App) resolveEmpresa(r *http.Request, whatsapp string) (id string, ok bool) {
-	digits := onlyDigits(whatsapp)
-	if digits == "" {
-		return "", false
-	}
-
-	err := a.DB().QueryRowContext(r.Context(), `
-		SELECT id FROM empresas
-		WHERE regexp_replace(coalesce(whatsapp, ''), '\D', '', 'g') = $1
-		LIMIT 1`, digits).Scan(&id)
-	if err != nil {
-		return "", false
-	}
-	return id, true
-}
 
 // onlyDigits remove tudo que não for número da string.
 func onlyDigits(s string) string {
@@ -377,7 +373,7 @@ func (a *App) fetchImoveis(r *http.Request, id, empresaID string) ([]ImovelDTO, 
 	}
 	defer rows.Close()
 
-	var out []ImovelDTO
+	out := make([]ImovelDTO, 0)
 	index := map[string]int{}
 
 	for rows.Next() {
@@ -399,7 +395,7 @@ func (a *App) fetchImoveis(r *http.Request, id, empresaID string) ([]ImovelDTO, 
 			checkin, checkout                           sql.NullString
 			aceitaAnimais, permiteEventos, permiteFumar sql.NullBool
 			regras                                      sql.NullString
-			empresaNome, empresaWhats                   string
+			empresaNome, empresaWhats, empresaID        string
 		)
 		if err := rows.Scan(
 			&it.ID, &it.Code, &it.Name, &tipo, &bairro, &cidade,
@@ -412,13 +408,14 @@ func (a *App) fetchImoveis(r *http.Request, id, empresaID string) ([]ImovelDTO, 
 			&checkin, &checkout, &estadiaMinima,
 			&aceitaAnimais, &permiteEventos, &permiteFumar,
 			&regras,
-			&empresaNome, &empresaWhats,
+			&empresaNome, &empresaWhats, &empresaID,
 		); err != nil {
 			return nil, err
 		}
 
 		it.EmpresaNome = empresaNome
 		it.EmpresaWhats = empresaWhats
+		it.EmpresaID = empresaID
 
 		it.Type = tipo.String
 		it.Capacity = int(capacity.Int64)

@@ -1,5 +1,5 @@
 import { openModal } from './modal.js';
-import { ICONS, linkedWhatsApp } from './utils.js';
+import { ICONS, linkedCompany } from './utils.js';
 
 const API_LOOKUP_URL = '/api/clientes/lookup';
 const API_CREATE_URL = '/api/clientes';
@@ -60,12 +60,11 @@ export function cpfValido(digits) {
  *  nome do site, definida no servidor) e chama onDone() para o
  *  site seguir para o WhatsApp.
  *
- *  @param {{ onDone?: () => void, empresa?: string|null }} opts
- *  empresa: WhatsApp (somente dígitos) da empresa da reserva; quando
- *  omitido, usa o vínculo da URL (modo empresa).
+ *  @param {{ onDone?: () => void, empresaId?: string|null }} opts
+ *  empresaId identifica a empresa da reserva.
  */
-export function openClientForm({ onDone, empresa } = {}) {
-  const empresaKey = empresa || linkedWhatsApp(); // empresa dona da reserva (URL ou imóvel)
+export function openClientForm({ onDone, empresaId } = {}) {
+  const empresaKey = empresaId || linkedCompany()?.id; // empresa dona da reserva
   const html = `
     <div class="client-form">
       <header class="client-form-head">
@@ -163,7 +162,7 @@ export function openClientForm({ onDone, empresa } = {}) {
 
     statusEl.textContent = 'Buscando cadastro...';
     try {
-      const res = await fetch(`${API_LOOKUP_URL}?cpf=${cpf}&whatsapp=${empresaKey}`);
+      const res = await fetch(`${API_LOOKUP_URL}?cpf=${cpf}&empresa_id=${encodeURIComponent(empresaKey)}`);
       if (seq !== lookupSeq) return; // CPF mudou enquanto buscava
       if (res.status === 404) {
         statusEl.textContent = 'Primeira vez por aqui? Complete os campos abaixo.';
@@ -229,7 +228,7 @@ export function openClientForm({ onDone, empresa } = {}) {
           nome: capitalizeInitial(nomeInput.value.trim()),
           whatsapp: waInput.value,
           email: emailInput.value.trim(),
-          empresa: empresaKey,
+          empresaId: empresaKey,
         }),
       });
 

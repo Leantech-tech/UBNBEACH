@@ -61,9 +61,13 @@ func (a *App) lookupCliente(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	empresaID, ok := a.resolveEmpresa(r, r.URL.Query().Get("whatsapp"))
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "empresa não encontrada"})
+	empresaID, err := a.empresaDaRequisicao(r)
+	if err != nil {
+		writeEmpresaError(w, err)
+		return
+	}
+	if empresaID == "" {
+		writeEmpresaError(w, sql.ErrNoRows)
 		return
 	}
 
@@ -74,7 +78,7 @@ func (a *App) lookupCliente(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var c ClienteDTO
-	err := a.DB().QueryRowContext(r.Context(), `
+	err = a.DB().QueryRowContext(r.Context(), `
 		SELECT id, nome, coalesce(whatsapp, ''), coalesce(email, ''), coalesce(documento, '')
 		FROM clientes
 		WHERE empresa_id = $1::uuid
@@ -104,11 +108,12 @@ func (a *App) createCliente(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input struct {
-		CPF             string `json:"cpf"`
-		Nome            string `json:"nome"`
-		WhatsApp        string `json:"whatsapp"`
-		Email           string `json:"email"`
-		EmpresaWhatsApp string `json:"empresa"`
+		CPF       string `json:"cpf"`
+		Nome      string `json:"nome"`
+		WhatsApp  string `json:"whatsapp"`
+		Email     string `json:"email"`
+		Empresa   string `json:"empresa"`
+		EmpresaID string `json:"empresaId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "corpo inválido"})
@@ -137,15 +142,15 @@ func (a *App) createCliente(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	empresaID, ok := a.resolveEmpresa(r, input.EmpresaWhatsApp)
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "empresa não encontrada"})
+	empresaID, err := a.empresaDoPayload(r, input.EmpresaID, input.Empresa)
+	if err != nil {
+		writeEmpresaError(w, err)
 		return
 	}
 
 	// Já cadastrado com esse CPF? Atualiza a ficha e mantém a origem.
 	var existingID string
-	err := a.DB().QueryRowContext(r.Context(), `
+	err = a.DB().QueryRowContext(r.Context(), `
 		SELECT id FROM clientes
 		WHERE empresa_id = $1::uuid
 		  AND regexp_replace(coalesce(documento, ''), '\D', '', 'g') = $2

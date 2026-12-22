@@ -1,13 +1,13 @@
 import { openPointModal } from './point-modal.js';
 import { FALLBACK_CATEGORIES, FALLBACK_POINTS } from './points-fallback.js';
-import { ICONS, categoryIcon, guardImage, isPromoRoute, linkedWhatsApp, placeholderImage } from './utils.js';
+import { ICONS, categoryIcon, guardImage, isPromoRoute, linkedCompany, linkedCompanyQuery, placeholderImage } from './utils.js';
 
 /**
  * ============================================================
  *  PONTOS DE INTERESSE — seção única com filtro por categoria
  * ------------------------------------------------------------
  *  Os dados vêm da API do backend Go (/api/pontos-interesse), lidos
- *  do banco. Com /<whatsapp-da-empresa> na URL, mostra só os pontos
+ *  do banco. Com o nome fantasia na URL, mostra só os pontos
  *  daquela empresa; sem vínculo (raiz do site), o catálogo público
  *  de todas as empresas. Na rota /detalhes nada é carregado; com
  *  vínculo e API fora do ar, cai para os dados locais de exemplo
@@ -28,9 +28,9 @@ let points = FALLBACK_POINTS;
 export async function loadPoints() {
   if (isPromoRoute() || typeof fetch === 'undefined') return; // propaganda ou jsdom
 
-  const whatsapp = linkedWhatsApp();
+  const companyQuery = linkedCompanyQuery();
   try {
-    const response = await fetch(whatsapp ? `${API_PONTOS_URL}?whatsapp=${whatsapp}` : API_PONTOS_URL);
+    const response = await fetch(companyQuery ? `${API_PONTOS_URL}?${companyQuery}` : API_PONTOS_URL);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (!data || !Array.isArray(data.categories) || !Array.isArray(data.points)) {
@@ -39,7 +39,10 @@ export async function loadPoints() {
     categories = data.categories;
     points = data.points;
   } catch {
-    /* mantém os dados locais de exemplo */
+    if (linkedCompany()) {
+      categories = [];
+      points = [];
+    }
   }
   document.dispatchEvent(new Event('points-loaded'));
 }

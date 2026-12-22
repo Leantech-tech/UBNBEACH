@@ -1,5 +1,18 @@
 # Site — apartamentos em Ubatuba
 
+## Vínculo por nome fantasia
+
+O endereço do site pode terminar com o valor de `empresas.nome_fantasia`.
+Por exemplo, para `Recanto Ubatuba`, use `/Recanto%20Ubatuba` ou
+`/recantoubatuba`. A busca ignora diferenças entre maiúsculas e minúsculas.
+O link curto também remove espaços, acentos e pontuação.
+
+Se o nome coincidir com uma rota reservada, use
+`/?nome_fantasia=Recanto%20Ubatuba`. Nomes duplicados precisam ser
+diferenciados no cadastro para evitar vínculo com a empresa errada.
+Links antigos por WhatsApp continuam disponíveis. O WhatsApp cadastrado
+segue sendo usado para contato e envio da solicitação de reserva.
+
 ## Pontos de interesse no detalhe do imóvel
 
 O botão **Ver pontos de interesse** consulta o PostgreSQL do próprio site e mostra os lugares em até 5 km em linha reta a partir das coordenadas internas do imóvel, ordenados do mais próximo ao mais distante. Não há chamada a serviços de mapas em cada abertura, chave de API, faturamento por consulta ou limite de aberturas no código. A busca combina os pontos cadastrados com o catálogo regional do OpenStreetMap, elimina duplicatas próximas e oferece filtros por categoria.

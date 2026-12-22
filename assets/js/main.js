@@ -11,7 +11,11 @@ import {
   buildWhatsAppLink,
   guardImage,
   isPromoRoute,
-  linkedWhatsApp,
+  companyRouteSegment,
+  linkedCompany,
+  linkedCompanyQuery,
+  normalizeWhatsAppNumber,
+  setLinkedCompany,
 } from './utils.js';
 
 /* ============================================================
@@ -22,8 +26,14 @@ function bindConfig() {
   document.querySelectorAll('[data-bind="brandName"]').forEach((el) => (el.textContent = SITE_CONFIG.brandName));
   document.querySelectorAll('[data-bind="whatsappDisplay"]').forEach((el) => (el.textContent = SITE_CONFIG.whatsappDisplay));
 
-  const generalLink = buildWhatsAppLink(SITE_CONFIG.whatsappDefaultMessage);
-  document.querySelectorAll('[data-whatsapp-general]').forEach((a) => (a.href = generalLink));
+  const hasWhatsApp = Boolean(SITE_CONFIG.whatsappNumber);
+  if (hasWhatsApp) {
+    const generalLink = buildWhatsAppLink(SITE_CONFIG.whatsappDefaultMessage);
+    document.querySelectorAll('[data-whatsapp-general]').forEach((a) => (a.href = generalLink));
+  } else {
+    document.querySelectorAll('[data-whatsapp-general], [data-contact-heading], .wa-float, .cta-banner')
+      .forEach((el) => el.setAttribute('hidden', ''));
+  }
 }
 
 /* ============================================================
@@ -40,8 +50,8 @@ function injectIcons() {
  *  Cards dos apartamentos
  * ------------------------------------------------------------
  *  Os dados vêm da API do backend Go (/api/imoveis), lida
- *  direto do banco. Com /<whatsapp-da-empresa> na URL (ex.:
- *  site.com/12997353792) mostra só os imóveis daquela empresa; sem
+ *  direto do banco. Com /<nome-fantasia> na URL, mostra só os imóveis
+ *  daquela empresa; sem
  *  vínculo (raiz do site) mostra o catálogo público de todas as
  *  empresas. Na rota /detalhes (propaganda Leantech) nada é carregado.
  *  Se a API estiver fora do ar e houver vínculo, o site cai para os
@@ -59,15 +69,16 @@ async function loadApartments() {
   }
   if (typeof fetch === 'undefined') return; // ambiente de teste (jsdom)
 
-  const whatsapp = linkedWhatsApp();
+  const companyQuery = linkedCompanyQuery();
   try {
-    const response = await fetch(whatsapp ? `${API_IMOVEIS_URL}?whatsapp=${whatsapp}` : API_IMOVEIS_URL);
+    const response = await fetch(companyQuery ? `${API_IMOVEIS_URL}?${companyQuery}` : API_IMOVEIS_URL);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const valid = Array.isArray(data) && data.every((a) => a && a.id && a.name);
+    if (!valid && companyQuery) APARTMENTS = [];
     if (valid) {
       APARTMENTS = data;
-      if (!whatsapp) LINK_APARTMENTS = data;
+      if (!companyQuery) LINK_APARTMENTS = data;
       else {
         // O link público resolve nomes iguais consultando o catálogo completo.
         const allResponse = await fetch(API_IMOVEIS_URL);
@@ -78,14 +89,14 @@ async function loadApartments() {
       }
     }
   } catch {
-    /* mantém os dados locais de exemplo */
+    if (companyQuery) APARTMENTS = [];
   }
 }
 
 /* ============================================================
  *  Dados da empresa vinculada
  * ------------------------------------------------------------
- *  Busca /api/empresa?whatsapp=... e sobrescreve o SITE_CONFIG
+ *  Os dados retornados por /api/empresa atualizam o SITE_CONFIG
  *  (WhatsApp, endereço, mapa) com os dados cadastrados no banco.
  *  O nome do site (brandName) é fixo e não é alterado pela empresa
  *  vinculada. Se a API estiver fora, mantém o config.js.
@@ -96,24 +107,11 @@ function formatWhatsAppDisplay(digits) {
   return digits;
 }
 
-async function loadCompany() {
-  const whatsapp = linkedWhatsApp();
-  if (!whatsapp || typeof fetch === 'undefined') return; // sem vínculo ou jsdom
-
-  try {
-    const response = await fetch(`${API_EMPRESA_URL}?whatsapp=${whatsapp}`);
-    if (!response.ok) return;
-    const empresa = await response.json();
-    if (!empresa || !empresa.id) return;
-
-    const digits = String(empresa.whatsapp ?? '').replace(/\D/g, '');
-    if (digits) {
-      const local = digits.slice(-11);
-      SITE_CONFIG.whatsappNumber = '55' + local;
-      SITE_CONFIG.whatsappDisplay = formatWhatsAppDisplay(local);
-    }
-  } catch {
-    /* mantém a configuração padrão do config.js */
+function applyCompany(empresa) {
+  if (empresa) {
+    const number = normalizeWhatsAppNumber(empresa.whatsapp);
+    SITE_CONFIG.whatsappNumber = number || '';
+    SITE_CONFIG.whatsappDisplay = number ? formatWhatsAppDisplay(number.slice(2)) : '';
   }
 }
 
@@ -136,7 +134,7 @@ function apartmentCard(apartment, index) {
         <h3>${apartment.name}</h3>
         <p class="apt-location">${ICONS.pin}<span>${apartment.location}</span></p>
         ${
-          !linkedWhatsApp() && apartment.empresaNome
+          !linkedCompany() && apartment.empresaNome
             ? `<p class="apt-empresa">${ICONS.building}<span>Anunciado por ${apartment.empresaNome}</span></p>`
             : ''
         }
@@ -489,7 +487,7 @@ function initHeroVideo() {
  *  Leantech Automação (criadora do sistema): as seções de imóveis
  *  e como funciona saem de cena e aparece a
  *  propaganda. Nas demais rotas — raiz (catálogo de todas as
- *  empresas) ou /<whatsapp> (empresa vinculada) — o site funciona
+ *  empresas) ou /<nome-fantasia> (empresa vinculada) - o site funciona
  *  normalmente.
  * ============================================================ */
 function setupPromoMode() {
@@ -515,14 +513,14 @@ function setupPromoMode() {
 /* ============================================================
  *  Modo catálogo (raiz do site, sem empresa vinculada)
  * ------------------------------------------------------------
- *  Sem /<whatsapp> na URL, o site mostra os imóveis de todas as
+ *  Sem o nome fantasia na URL, o site mostra os imóveis de todas as
  *  empresas. Como não há uma empresa única por trás da
  *  página, os botões genéricos de WhatsApp (faixa de CTA e contato
  *  do rodapé) saem de cena — o contato acontece pelo botão Alugar
  *  de cada imóvel, que abre o WhatsApp da empresa daquele imóvel.
  * ============================================================ */
 function setupCatalogMode() {
-  if (linkedWhatsApp() || isPromoRoute()) return;
+  if (linkedCompany() || isPromoRoute()) return;
 
   document.querySelectorAll('[data-whatsapp-general]').forEach((el) => el.setAttribute('hidden', ''));
   document.querySelectorAll('[data-contact-heading]').forEach((el) => el.setAttribute('hidden', ''));
@@ -555,15 +553,54 @@ if (document.readyState === 'loading') {
   start();
 }
 
-function start() {
+async function start() {
+  const segment = companyRouteSegment();
+  const rootName = window.location.pathname === '/'
+    ? new URLSearchParams(window.location.search).get('nome_fantasia') : null;
+  const name = rootName || segment;
+  if (!name) {
+    startSite();
+    return;
+  }
+
+  document.body.classList.add('shared-property-page');
+  const status = document.createElement('main');
+  status.className = 'shared-property-status';
+  status.setAttribute('role', 'status');
+  status.textContent = 'Carregando...';
+  document.body.appendChild(status);
+
+  try {
+    let response = await fetch(`${API_EMPRESA_URL}?nome_fantasia=${encodeURIComponent(name)}`);
+    // Links antigos por telefone continuam funcionando durante a transição.
+    if (response.status === 404 && /^\d{10,15}$/.test(name)) {
+      response = await fetch(`${API_EMPRESA_URL}?whatsapp=${encodeURIComponent(name)}`);
+    }
+    if (response.ok) {
+      const company = await response.json();
+      if (!company?.id || !company?.name) throw new Error('Empresa inválida');
+      setLinkedCompany(company);
+      applyCompany(company);
+      status.remove();
+      document.body.classList.remove('shared-property-page');
+      startSite();
+      return;
+    }
+    if (response.status === 409) {
+      status.textContent = 'Há mais de uma empresa com esse nome fantasia. Confira o cadastro.';
+      return;
+    }
+    if (response.status !== 404) throw new Error('Empresa indisponível');
+    // Se o nome não for de uma empresa, verifica se é um link de imóvel.
+    openSharedProperty(status);
+  } catch {
+    status.textContent = 'Não foi possível carregar a página. Atualize e tente novamente.';
+  }
+}
+
+function openSharedProperty(status) {
   const sharedSlug = sharedPropertySlug();
   if (sharedSlug) {
-    document.body.classList.add('shared-property-page');
-    const status = document.createElement('main');
-    status.className = 'shared-property-status';
-    status.setAttribute('role', 'status');
-    status.textContent = 'Carregando imóvel...';
-    document.body.appendChild(status);
     void fetch(API_IMOVEIS_URL)
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -584,6 +621,10 @@ function start() {
       .catch(() => { status.textContent = 'Não foi possível carregar o imóvel. Atualize a página para tentar novamente.'; });
     return;
   }
+  status.textContent = 'Empresa ou imóvel não encontrado.';
+}
+
+function startSite() {
   init();
 
   void loadApartments()
@@ -592,6 +633,5 @@ function start() {
       renderApartments(applyApartmentFilters());
     })
     .catch(() => {});
-  void loadCompany().then(bindConfig).catch(() => {});
   void loadPoints().catch(() => {});
 }

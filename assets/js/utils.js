@@ -63,14 +63,34 @@ export const ICONS = {
   globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/>'),
 };
 
-/**
- * Extrai o WhatsApp da empresa vinculada do final da URL.
- * Ex.: "site.com/12997353792/" -> "12997353792"; sem vínculo -> null.
- */
-export function linkedWhatsApp() {
-  const segment = window.location.pathname.split('/').filter(Boolean).pop() ?? '';
-  const digits = segment.replace(/\D/g, '');
-  return /^\d{10,15}$/.test(digits) ? digits : null;
+let currentCompany = null;
+
+// O nome fantasia pode conter espaços, acentos e apóstrofos.
+export function companyRouteSegment() {
+  const parts = window.location.pathname.split('/').filter(Boolean);
+  if (parts.length !== 1) return null;
+  try {
+    const segment = decodeURIComponent(parts[0]).trim();
+    return segment && !['detalhes', 'api', 'assets', 'index.html'].includes(segment.toLowerCase()) ? segment : null;
+  } catch {
+    return null;
+  }
+}
+
+export function linkedCompany() {
+  return currentCompany;
+}
+
+export function setLinkedCompany(company) {
+  currentCompany = company;
+}
+
+export function linkedCompanyQuery() {
+  if (!currentCompany) return '';
+  const params = new URLSearchParams();
+  if (currentCompany.nomeFantasia) params.set('nome_fantasia', currentCompany.nomeFantasia);
+  else params.set('empresa_id', currentCompany.id);
+  return params.toString();
 }
 
 /**

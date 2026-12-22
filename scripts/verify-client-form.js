@@ -18,6 +18,18 @@ let lookupCalls = 0;
 let reservaCalls = 0;
 let reservaBody = null;
 window.fetch = async (url, opts) => {
+  if (String(url).includes('/api/empresa')) {
+    return { status: 200, ok: true, json: async () => ({
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      name: 'Empresa Teste', nomeFantasia: 'Empresa Teste', whatsapp: '12997353792',
+    }) };
+  }
+  if (String(url).includes('/api/imoveis')) {
+    return { status: 200, ok: true, json: async () => [{
+      id: 'apto-teste', name: 'Apartamento Teste', location: 'Ubatuba',
+      capacity: 4, bedrooms: 2, beds: 2, bathrooms: 1, available: true, dailyPrice: 200,
+    }] };
+  }
   if (String(url).includes('/api/clientes/lookup')) {
     lookupCalls++;
     return { status: 404, ok: false, json: async () => ({ error: 'não encontrado' }) };
@@ -73,8 +85,11 @@ window.fetch = async (url, opts) => {
   await new Promise((r) => setTimeout(r, 30));
 
   // Etapa 3: o popup de cadastro deve ter aberto SOZINHO
+  const choice = doc.querySelector('[data-choice="register"]');
+  check('opção de cadastro apareceu na etapa 3', !!choice);
+  choice.click();
+  await new Promise((r) => setTimeout(r, 350));
   const form = doc.querySelector('.client-form');
-  check('popup de cadastro abriu automaticamente na etapa 3', !!form);
 
   const waNote = bookingOverlay.querySelector('[data-role="wa-note"]');
   check('botão ainda não liberado', waNote && !/Cadastro confirmado/.test(waNote.textContent));
