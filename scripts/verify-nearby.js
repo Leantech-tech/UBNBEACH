@@ -19,11 +19,16 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function main() {
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/', pretendToBeVisual: true });
   const { window } = dom;
+  window.HTMLMediaElement.prototype.load = () => {};
+  window.HTMLMediaElement.prototype.play = async () => {};
+  window.HTMLMediaElement.prototype.pause = () => {};
   const { document } = window;
   const calls = [];
   window.fetch = async (url) => {
     calls.push(String(url));
-    if (url === '/api/imoveis') return { ok: true, json: async () => apartments };
+    if (new URL(String(url), 'http://localhost').pathname === '/api/imoveis') {
+      return { ok: true, json: async () => apartments };
+    }
     if (url === '/api/pontos-interesse') return { ok: true, json: async () => ({ categories: [], points: [] }) };
     if (String(url).includes('22222222-2222-2222-2222-222222222222/pontos-proximos')) return { ok: false, status: 422 };
     if (String(url).includes('/pontos-proximos')) return { ok: true, json: async () => ({

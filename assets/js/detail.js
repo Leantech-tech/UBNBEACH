@@ -153,7 +153,7 @@ function bedsBreakdown(a) {
  * (comodidades, regras, valores) divididos automaticamente em duas
  * colunas de altura equilibrada.
  */
-export function openApartmentDetail(apartment, { apartments = [], linkApartments = apartments, shared = false } = {}) {
+export function openApartmentDetail(apartment, { apartments = [], linkApartments = apartments, shared = false, onSelectApartment } = {}) {
   const images = propertyImages(apartment);
   const shareURL = !shared ? propertyLink(apartment, linkApartments) : '';
   const amenities = Array.isArray(apartment.amenities) ? apartment.amenities : [];
@@ -306,7 +306,8 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
     otherApartments: shared ? [] : apartments.filter((candidate) => candidate?.id !== apartment.id),
     onSelectApartment: shared ? undefined : (selected) => {
       modal.close();
-      openApartmentDetail(selected, { apartments, linkApartments });
+      if (onSelectApartment) onSelectApartment(selected);
+      else openApartmentDetail(selected, { apartments, linkApartments });
     },
     onBook: apartment.available
       ? () => {

@@ -2,7 +2,7 @@ import { SITE_CONFIG } from './config.js';
 import { APARTMENTS as FALLBACK_APARTMENTS } from './apartments.js';
 import { openApartmentDetail } from './detail.js';
 import { propertySlugs, sharedPropertySlug } from './property-links.js';
-import { loadPoints } from './points.js';
+import { showToast } from './toast.js';
 import {
   ICONS,
   amenityIcon,
@@ -59,38 +59,92 @@ function injectIcons() {
  * ============================================================ */
 const API_IMOVEIS_URL = '/api/imoveis';
 const API_EMPRESA_URL = '/api/empresa';
-let APARTMENTS = FALLBACK_APARTMENTS;
+let APARTMENTS = [];
 let LINK_APARTMENTS = [];
+let linkIndexRequest = null;
+const detailRequests = new Map();
+let detailSelection = 0;
 
 async function loadApartments() {
   if (isPromoRoute()) {
     APARTMENTS = [];
     return;
   }
-  if (typeof fetch === 'undefined') return; // ambiente de teste (jsdom)
+  if (typeof fetch === 'undefined') {
+    APARTMENTS = FALLBACK_APARTMENTS;
+    return;
+  }
 
   const companyQuery = linkedCompanyQuery();
+  const params = new URLSearchParams(companyQuery);
+  params.set('resumo', '1');
+  linkIndexRequest = companyQuery
+    ? fetch(`${API_IMOVEIS_URL}/links`).then((response) => response.ok ? response.json() : [])
+      .then((links) => { LINK_APARTMENTS = Array.isArray(links) ? links : []; })
+      .catch(() => { LINK_APARTMENTS = []; })
+    : null;
   try {
-    const response = await fetch(companyQuery ? `${API_IMOVEIS_URL}?${companyQuery}` : API_IMOVEIS_URL);
+    const response = await fetch(`${API_IMOVEIS_URL}?${params}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const valid = Array.isArray(data) && data.every((a) => a && a.id && a.name);
-    if (!valid && companyQuery) APARTMENTS = [];
-    if (valid) {
-      APARTMENTS = data;
-      if (!companyQuery) LINK_APARTMENTS = data;
-      else {
-        // O link público resolve nomes iguais consultando o catálogo completo.
-        const allResponse = await fetch(API_IMOVEIS_URL);
-        if (allResponse.ok) {
-          const all = await allResponse.json();
-          if (Array.isArray(all)) LINK_APARTMENTS = all;
-        }
-      }
-    }
+    if (!valid) throw new Error('Catálogo inválido');
+    APARTMENTS = data;
+    if (!companyQuery) LINK_APARTMENTS = data;
   } catch {
-    if (companyQuery) APARTMENTS = [];
+    APARTMENTS = companyQuery ? [] : FALLBACK_APARTMENTS;
+    LINK_APARTMENTS = [];
   }
+}
+
+function fetchApartmentDetail(apartment) {
+  // Dados locais de exemplo não têm IDs de banco.
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(apartment.id) || !uuid.test(apartment.empresaId)) return null;
+  const key = `${apartment.empresaId}/${apartment.id}`;
+  const cached = detailRequests.get(key);
+  if (cached && Date.now() - cached.created < 60000) return cached.promise;
+  const promise = fetch(`${API_IMOVEIS_URL}/${encodeURIComponent(apartment.id)}?empresa_id=${encodeURIComponent(apartment.empresaId)}`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const detail = await response.json();
+      if (detail?.id !== apartment.id) throw new Error('Imóvel inválido');
+      return detail;
+    }).catch((error) => {
+      detailRequests.delete(key);
+      throw error;
+    });
+  detailRequests.set(key, { created: Date.now(), promise });
+  return promise;
+}
+
+function showApartment(apartment, button) {
+  const selection = ++detailSelection;
+  const open = (detail) => {
+    if (selection !== detailSelection) return;
+    openApartmentDetail(detail, {
+      apartments: APARTMENTS,
+      linkApartments: LINK_APARTMENTS,
+      onSelectApartment: (selected) => showApartment(selected),
+    });
+  };
+  const request = fetchApartmentDetail(apartment);
+  if (!request && !linkIndexRequest) {
+    open(apartment);
+    return;
+  }
+  if (button) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+  }
+  void Promise.all([request || apartment, linkIndexRequest]).then(([detail]) => open(detail))
+    .catch(() => showToast('Não foi possível carregar o imóvel. Tente novamente.'))
+    .finally(() => {
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    });
 }
 
 /* ============================================================
@@ -190,7 +244,7 @@ function renderApartments(filtered = null) {
     el.addEventListener('click', () => {
       const id = el.closest('[data-apartment]').dataset.apartment;
       const apartment = APARTMENTS.find((a) => a.id === id);
-      if (apartment) openApartmentDetail(apartment, { apartments: APARTMENTS, linkApartments: LINK_APARTMENTS });
+      if (apartment) showApartment(apartment, el);
     });
   });
 }
@@ -335,9 +389,9 @@ function initReveals() {
  * ============================================================ */
 function initHeroTitle() {
   const h1 = document.querySelector('.hero h1');
-  if (!h1) return;
+  if (!h1 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
-  const LETTER_STEP = 55;
+  const LETTER_STEP = 8;
   let letterIndex = 0;
   h1.setAttribute('aria-label', h1.textContent.trim().replace(/\s+/g, ' '));
 
@@ -381,28 +435,7 @@ function initHeroTitle() {
     }
   });
 
-  if (!('IntersectionObserver' in window)) {
-    h1.classList.add('play');
-    return;
-  }
-
-  let started = false;
-  const startAnimation = () => {
-    if (started) return;
-    started = true;
-    h1.classList.add('play');
-    io.disconnect();
-  };
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) startAnimation();
-      });
-    },
-    { threshold: 0.4 }
-  );
-  io.observe(h1);
-  window.setTimeout(startAnimation, 900);
+  h1.classList.add('play');
 }
 
 /* ============================================================
@@ -414,21 +447,27 @@ function initHeroTitle() {
 function initHeroVideo() {
   const video = document.querySelector('.hero-bg video');
   const source = video?.querySelector('source[data-src]');
-  if (!video || !source) return;
+  const toggle = document.querySelector('[data-hero-video-toggle]');
+  if (!video || !source || !toggle) return;
 
   video.muted = true;
   video.defaultMuted = true;
-  video.autoplay = true;
   video.loop = true;
   video.playsInline = true;
 
-  let ready = false;
+  const connection = navigator.connection;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const smallScreen = window.matchMedia?.('(max-width: 760px)').matches;
+  const limitedData = connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
+  let enabled = false;
   let loaded = false;
+  let interacted = false;
   let visible = !('IntersectionObserver' in window);
-  let waitingForVideo = false;
+  toggle.hidden = false;
 
   const syncPlayback = () => {
-    if (!ready || !visible || document.hidden) {
+    toggle.textContent = enabled ? 'Pausar animação' : 'Reproduzir animação';
+    if (!enabled || !visible || document.hidden) {
       video.pause();
       return;
     }
@@ -440,27 +479,23 @@ function initHeroVideo() {
       video.load();
     }
 
-    if (video.readyState >= 2) {
-      try {
-        const playback = video.play();
-        playback?.catch(() => {});
-      } catch {}
-      return;
-    }
-
-    if (!waitingForVideo) {
-      waitingForVideo = true;
-      video.addEventListener(
-        'canplay',
-        () => {
-          waitingForVideo = false;
-          syncPlayback();
-        },
-        { once: true }
-      );
+    try {
+      video.play()?.catch((error) => {
+        if (error?.name === 'AbortError') return;
+        enabled = false;
+        toggle.textContent = 'Reproduzir animação';
+      });
+    } catch {
+      enabled = false;
+      toggle.textContent = 'Reproduzir animação';
     }
   };
 
+  toggle.addEventListener('click', () => {
+    interacted = true;
+    enabled = !enabled;
+    syncPlayback();
+  });
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
@@ -470,14 +505,21 @@ function initHeroVideo() {
   }
 
   document.addEventListener('visibilitychange', syncPlayback);
-  const startWhenIdle = () => {
-    ready = true;
+  const startAnimation = () => {
+    if (interacted) return;
+    enabled = true;
     syncPlayback();
   };
-  window.setTimeout(() => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(startWhenIdle, { timeout: 1200 });
-    else startWhenIdle();
-  }, 400);
+  // A imagem de capa aparece primeiro. Em conexões limitadas e celulares,
+  // o vídeo só é baixado se o visitante escolher reproduzi-lo.
+  if (!reducedMotion && !smallScreen && !limitedData) {
+    const schedule = () => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(startAnimation, { timeout: 3000 });
+      else window.setTimeout(startAnimation, 1500);
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+  }
 }
 
 /* ============================================================
@@ -536,7 +578,8 @@ function init() {
   injectIcons();
   setupPromoMode();
   setupCatalogMode();
-  renderApartments();
+  const grid = document.getElementById('apartmentsGrid');
+  if (grid && !isPromoRoute()) grid.innerHTML = '<p class="section-sub" role="status">Carregando imóveis...</p>';
   initApartmentFilters();
   initNavigation();
   initReveals();
@@ -601,12 +644,12 @@ async function start() {
 function openSharedProperty(status) {
   const sharedSlug = sharedPropertySlug();
   if (sharedSlug) {
-    void fetch(API_IMOVEIS_URL)
+    void fetch(`${API_IMOVEIS_URL}/links`)
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
-      .then((apartments) => {
+      .then(async (apartments) => {
         if (!Array.isArray(apartments)) throw new Error('Catálogo inválido');
         const slugs = propertySlugs(apartments);
         const apartment = apartments.find((item) => slugs.get(String(item.id)) === sharedSlug);
@@ -614,9 +657,10 @@ function openSharedProperty(status) {
           status.textContent = 'Imóvel não encontrado.';
           return;
         }
+        const detail = await fetchApartmentDetail(apartment) || apartment;
         status.remove();
-        document.title = `${apartment.name} | UB N' BEACH`;
-        openApartmentDetail(apartment, { shared: true });
+        document.title = `${detail.name} | UB N' BEACH`;
+        openApartmentDetail(detail, { shared: true });
       })
       .catch(() => { status.textContent = 'Não foi possível carregar o imóvel. Atualize a página para tentar novamente.'; });
     return;
@@ -633,5 +677,4 @@ function startSite() {
       renderApartments(applyApartmentFilters());
     })
     .catch(() => {});
-  void loadPoints().catch(() => {});
 }

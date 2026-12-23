@@ -33,6 +33,11 @@ func main() {
 			return
 		}
 
+		conn.SetMaxOpenConns(16)
+		conn.SetMaxIdleConns(8)
+		conn.SetConnMaxIdleTime(5 * time.Minute)
+		conn.SetConnMaxLifetime(30 * time.Minute)
+
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
@@ -41,6 +46,11 @@ func main() {
 			conn.Close()
 			return
 		}
+
+		// O catálogo fica disponível assim que o banco responde. As tabelas
+		// auxiliares são preparadas em seguida, sem atrasar a página inicial.
+		app.db.Store(conn)
+		log.Printf("conectado ao banco %s@%s:%s/%s", cfg.DBUser, cfg.DBHost, cfg.DBPort, cfg.DBName)
 
 		if err := ensureLocalPOITable(context.Background(), conn); err != nil {
 			log.Printf("AVISO: não foi possível preparar catálogo local OSM: %v", err)
@@ -54,9 +64,6 @@ func main() {
 			}
 			cancel()
 		}
-		app.db.Store(conn)
-		log.Printf("conectado ao banco %s@%s:%s/%s", cfg.DBUser, cfg.DBHost, cfg.DBPort, cfg.DBName)
-
 		if _, err := conn.ExecContext(context.Background(), `
 			CREATE TABLE IF NOT EXISTS avaliacoes (
 				id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -74,6 +81,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/imoveis", app.listImoveis)
+	mux.HandleFunc("GET /api/imoveis/links", app.listImovelLinks)
 	mux.HandleFunc("GET /api/imoveis/{id}", app.getImovel)
 	mux.HandleFunc("GET /api/imoveis/{id}/disponibilidade", app.getAvailability)
 	mux.HandleFunc("GET /api/imoveis/{id}/cotacao", app.getStayQuote)
@@ -95,7 +103,7 @@ func main() {
 
 	addr := ":" + cfg.Port
 	log.Printf("servidor em http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	log.Fatal(http.ListenAndServe(addr, compressAPI(mux)))
 }
 
 func mustExePath() string {

@@ -19,7 +19,8 @@ async function main() {
   window.HTMLMediaElement.prototype.pause = () => {};
   window.fetch = async (url) => ({
     ok: true,
-    json: async () => String(url) === '/api/imoveis' ? properties : { categories: [], points: [] },
+    json: async () => new URL(String(url), 'http://localhost').pathname === '/api/imoveis'
+      ? properties : { categories: [], points: [] },
   });
   window.eval(bundle);
   await wait(100);

@@ -67,6 +67,10 @@ function open(path, withoutPhone = false) {
     if (url.pathname.endsWith('/cotacao')) {
       return reply(200, { minStay: 1, regularNights: 3, dailySubtotal: 600, packages: [], cleaningFee: 0, total: 600 });
     }
+    if (url.pathname === '/api/imoveis/links') return reply(200, [{
+      id: currentProperty.id, name: currentProperty.name, empresaId: company.id,
+    }]);
+    if (url.pathname === `/api/imoveis/${currentProperty.id}`) return reply(200, currentProperty);
     if (url.pathname === '/api/imoveis') return reply(200, [currentProperty]);
     if (url.pathname === '/api/pontos-interesse') return reply(200, { categories: [], points: [] });
     if (url.pathname === '/api/clientes/lookup') return reply(404, {});
@@ -89,8 +93,9 @@ async function main() {
     await until(() => page.doc.querySelector('#apartmentsGrid .apt-card'));
     assert(page.calls.some(({ url }) => url.pathname === '/api/imoveis' &&
       url.searchParams.get('nome_fantasia') === company.name));
-    assert(page.calls.some(({ url }) => url.pathname === '/api/pontos-interesse' &&
-      url.searchParams.get('nome_fantasia') === company.name));
+    assert(!page.calls.some(({ url }) => url.pathname === '/api/pontos-interesse'));
+    assert(!page.calls.some(({ url }) => url.pathname === '/api/imoveis' && !url.search));
+    assert(page.calls.some(({ url }) => url.pathname === '/api/imoveis/links'));
     assert.equal(page.doc.querySelector('.apt-empresa'), null);
     assert(page.doc.querySelector('[data-whatsapp-general]').href.includes('5512999998888'));
     await page.close();

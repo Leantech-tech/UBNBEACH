@@ -93,11 +93,14 @@ func syncLocalPOIs(ctx context.Context, db *sql.DB) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM osm_pontos_interesse`); err != nil {
 		return err
 	}
-	for _, point := range points {
-		_, err := tx.ExecContext(ctx, `INSERT INTO osm_pontos_interesse
-			(id, nome, categoria, icone, endereco, latitude, longitude, url)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, point.ID, point.Name, point.Category,
-			point.Icon, point.Address, point.Latitude, point.Longitude, point.OSMURL)
+	const batchSize = 250
+	for start := 0; start < len(points); start += batchSize {
+		end := start + batchSize
+		if end > len(points) {
+			end = len(points)
+		}
+		query, args := osmInsertBatch(points[start:end])
+		_, err := tx.ExecContext(ctx, query, args...)
 		if err != nil {
 			return err
 		}
@@ -107,6 +110,29 @@ func syncLocalPOIs(ctx context.Context, db *sql.DB) error {
 	}
 	log.Printf("catálogo OSM atualizado: %d pontos", len(points))
 	return nil
+}
+
+func osmInsertBatch(points []nearbyPlace) (string, []any) {
+	var query strings.Builder
+	query.WriteString(`INSERT INTO osm_pontos_interesse
+		(id, nome, categoria, icone, endereco, latitude, longitude, url) VALUES `)
+	args := make([]any, 0, len(points)*8)
+	for i, point := range points {
+		if i > 0 {
+			query.WriteByte(',')
+		}
+		query.WriteByte('(')
+		for column := 0; column < 8; column++ {
+			if column > 0 {
+				query.WriteByte(',')
+			}
+			fmt.Fprintf(&query, "$%d", i*8+column+1)
+		}
+		query.WriteByte(')')
+		args = append(args, point.ID, point.Name, point.Category, point.Icon, point.Address,
+			point.Latitude, point.Longitude, point.OSMURL)
+	}
+	return query.String(), args
 }
 
 func fetchOSMPoints(ctx context.Context) ([]nearbyPlace, error) {
@@ -235,8 +261,9 @@ func osmCategory(tags map[string]string) (string, string) {
 }
 
 func localOSMNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]nearbyPlace, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, nome, categoria, icone, endereco, latitude, longitude, url
-		FROM osm_pontos_interesse`)
+	minLat, maxLat, minLon, maxLon, wraps := nearbyBounds(lat, lon)
+	rows, err := db.QueryContext(ctx, `SELECT p.id, p.nome, p.categoria, p.icone, p.endereco, p.latitude, p.longitude, p.url
+		FROM osm_pontos_interesse p WHERE true`+nearbyCoordinateFilter, minLat, maxLat, minLon, maxLon, wraps)
 	if err != nil {
 		return nil, err
 	}

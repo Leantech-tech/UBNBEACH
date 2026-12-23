@@ -584,6 +584,21 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   );
 }
 
+.hero-video-toggle {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  background: rgba(8, 32, 38, 0.75);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
 .hero-content {
   position: relative;
   z-index: 1;
@@ -619,10 +634,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   transform: translateY(0.15em);
 }
 .hero h1.play .letter {
-  animation: heroLetterIn 0.05s ease-out both;
+  animation: heroLetterIn 0.18s ease-out both;
   animation-delay: var(--d, 0ms);
-  /* A frase deve iniciar automaticamente mesmo com movimento reduzido no navegador. */
-  animation-duration: 0.05s !important;
 }
 @keyframes heroLetterIn {
   to { opacity: 1; transform: translateY(0); }

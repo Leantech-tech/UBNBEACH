@@ -14,6 +14,33 @@ import (
 
 const nearbyRadiusKm = 5.0
 
+// nearbyBounds reduz a consulta a um retângulo que contém todo o raio.
+// A distância exata continua sendo calculada antes de retornar cada ponto.
+func nearbyBounds(lat, lon float64) (minLat, maxLat, minLon, maxLon float64, wraps bool) {
+	const earthRadiusKm = 6371.0
+	const radians = math.Pi / 180
+	angle := nearbyRadiusKm/earthRadiusKm + 1e-10
+	minLat = math.Max(-90, lat-angle/radians)
+	maxLat = math.Min(90, lat+angle/radians)
+	if minLat <= -90 || maxLat >= 90 {
+		return minLat, maxLat, -180, 180, false
+	}
+	delta := math.Asin(math.Min(1, math.Sin(angle)/math.Cos(lat*radians))) / radians
+	minLon, maxLon = lon-delta, lon+delta
+	if minLon < -180 {
+		minLon += 360
+		wraps = true
+	} else if maxLon > 180 {
+		maxLon -= 360
+		wraps = true
+	}
+	return
+}
+
+const nearbyCoordinateFilter = `
+	AND p.latitude BETWEEN $1 AND $2
+	AND (p.longitude BETWEEN $3 AND $4 OR ($5 AND (p.longitude >= $3 OR p.longitude <= $4)))`
+
 type nearbyPlace struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
@@ -168,6 +195,7 @@ func (a *App) getImovelMapEmbed(w http.ResponseWriter, r *http.Request) {
 }
 
 func registeredNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]nearbyPlace, error) {
+	minLat, maxLat, minLon, maxLon, wraps := nearbyBounds(lat, lon)
 	rows, err := db.QueryContext(ctx, `
 		SELECT p.id, p.nome, coalesce(p.endereco, ''), coalesce(p.numero, ''),
 		       coalesce(p.bairro, ''), coalesce(p.cidade, ''),
@@ -175,7 +203,7 @@ func registeredNearby(ctx context.Context, db *sql.DB, lat, lon float64) ([]near
 		FROM pontos_interesse p
 		JOIN categorias_ponto_interesse c ON c.id = p.categoria_id AND c.ativo
 		WHERE p.ativo AND p.publicado AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL
-	`)
+	`+nearbyCoordinateFilter, minLat, maxLat, minLon, maxLon, wraps)
 	if err != nil {
 		return nil, err
 	}

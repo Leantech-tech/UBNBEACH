@@ -1,8 +1,11 @@
 package main
 
 import (
+	"mime"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -25,6 +28,24 @@ func staticHandler(siteDir string) http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=2592000, immutable")
 			} else {
 				w.Header().Set("Cache-Control", "public, max-age=86400")
+			}
+		}
+
+		if strings.HasPrefix(clean, "/assets/") && (strings.HasSuffix(clean, ".js") || strings.HasSuffix(clean, ".css")) {
+			w.Header().Add("Vary", "Accept-Encoding")
+			if r.Header.Get("Range") == "" && acceptsGzip(r.Header.Get("Accept-Encoding")) {
+				compressedPath := filepath.Join(siteDir, filepath.FromSlash(strings.TrimPrefix(clean, "/"))+".gz")
+				if file, err := os.Open(compressedPath); err == nil {
+					defer file.Close()
+					if info, statErr := file.Stat(); statErr == nil {
+						if contentType := mime.TypeByExtension(path.Ext(clean)); contentType != "" {
+							w.Header().Set("Content-Type", contentType)
+						}
+						w.Header().Set("Content-Encoding", "gzip")
+						http.ServeContent(w, r, path.Base(clean)+".gz", info.ModTime(), file)
+						return
+					}
+				}
 			}
 		}
 

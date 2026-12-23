@@ -295,12 +295,51 @@ func (a *App) listImoveis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	imoveis, err := a.fetchImoveis(r, "", empresaID)
+	imoveis, err := a.fetchImoveis(r, "", empresaID, r.URL.Query().Get("resumo") == "1")
 	if err != nil {
 		respondError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, imoveis)
+}
+
+type ImovelLinkDTO struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	EmpresaID string `json:"empresaId"`
+}
+
+// listImovelLinks fornece somente os dados necessários para resolver links públicos.
+func (a *App) listImovelLinks(w http.ResponseWriter, r *http.Request) {
+	if a.DB() == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "banco de dados indisponível"})
+		return
+	}
+	rows, err := a.DB().QueryContext(r.Context(), `
+		SELECT i.id::text, coalesce(i.titulo, ''), e.id::text
+		FROM imoveis i JOIN empresas e ON e.id = i.empresa_id
+		WHERE i.status = 'ATIVO'
+		ORDER BY i.codigo`)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
+	defer rows.Close()
+	links := make([]ImovelLinkDTO, 0)
+	for rows.Next() {
+		var link ImovelLinkDTO
+		if err := rows.Scan(&link.ID, &link.Name, &link.EmpresaID); err != nil {
+			respondError(w, err)
+			return
+		}
+		links = append(links, link)
+	}
+	if err := rows.Err(); err != nil {
+		respondError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=30")
+	writeJSON(w, http.StatusOK, links)
 }
 
 // getImovel retorna um imóvel específico da empresa vinculada (ou 404).
@@ -315,17 +354,26 @@ func (a *App) getImovel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	empresaID, err := a.empresaDaRequisicao(r)
-	if err != nil {
-		writeEmpresaError(w, err)
-		return
+	var empresaID string
+	if r.URL.Query().Has("empresa_id") && !r.URL.Query().Has("nome_fantasia") {
+		// O JOIN da consulta do imóvel já confirma o vínculo com a empresa.
+		if candidate := strings.TrimSpace(r.URL.Query().Get("empresa_id")); isUUID(candidate) {
+			empresaID = candidate
+		}
+	} else {
+		var err error
+		empresaID, err = a.empresaDaRequisicao(r)
+		if err != nil {
+			writeEmpresaError(w, err)
+			return
+		}
 	}
 	if empresaID == "" {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return
 	}
 
-	imoveis, err := a.fetchImoveis(r, id, empresaID)
+	imoveis, err := a.fetchImoveis(r, id, empresaID, false)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -352,10 +400,7 @@ const imoveisQuery = `
 	       coalesce(e.whatsapp, ''), e.id::text
 	FROM imoveis i
 	JOIN empresas e ON e.id = i.empresa_id
-	WHERE i.status = 'ATIVO'
-	  AND ($1 = '' OR i.id = $1::uuid)
-	  AND ($2 = '' OR i.empresa_id = $2::uuid)
-	ORDER BY i.codigo`
+	WHERE i.status = 'ATIVO'`
 
 // onlyDigits remove tudo que não for número da string.
 func onlyDigits(s string) string {
@@ -368,8 +413,19 @@ func onlyDigits(s string) string {
 	return sb.String()
 }
 
-func (a *App) fetchImoveis(r *http.Request, id, empresaID string) ([]ImovelDTO, error) {
-	rows, err := a.DB().QueryContext(r.Context(), imoveisQuery, id, empresaID)
+func (a *App) fetchImoveis(r *http.Request, id, empresaID string, coverOnly bool) ([]ImovelDTO, error) {
+	query := imoveisQuery
+	args := make([]any, 0, 2)
+	if id != "" {
+		args = append(args, id)
+		query += fmt.Sprintf(" AND i.id = $%d::uuid", len(args))
+	}
+	if empresaID != "" {
+		args = append(args, empresaID)
+		query += fmt.Sprintf(" AND i.empresa_id = $%d::uuid", len(args))
+	}
+	query += " ORDER BY i.codigo"
+	rows, err := a.DB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -499,21 +555,34 @@ func (a *App) fetchImoveis(r *http.Request, id, empresaID string) ([]ImovelDTO, 
 		ids[i] = out[i].ID
 	}
 
-	if err := a.attachPhotos(r, out, index, ids); err != nil {
-		return nil, err
+	// As consultas são independentes e preenchem campos distintos dos imóveis.
+	photoResult := make(chan error, 1)
+	go func() { photoResult <- a.attachPhotos(r, out, index, ids, coverOnly) }()
+	amenitiesErr := a.attachAmenities(r, out, index, ids)
+	photosErr := <-photoResult
+	if photosErr != nil {
+		return nil, photosErr
 	}
-	if err := a.attachAmenities(r, out, index, ids); err != nil {
-		return nil, err
+	if amenitiesErr != nil {
+		return nil, amenitiesErr
 	}
 	return out, nil
 }
 
-func (a *App) attachPhotos(r *http.Request, out []ImovelDTO, index map[string]int, ids []string) error {
-	rows, err := a.DB().QueryContext(r.Context(), `
+func (a *App) attachPhotos(r *http.Request, out []ImovelDTO, index map[string]int, ids []string, coverOnly bool) error {
+	query := `
 		SELECT imovel_id, url, coalesce(legenda, '')
 		FROM imovel_midias
 		WHERE tipo = 'FOTO' AND imovel_id = ANY($1::uuid[])
-		ORDER BY capa DESC, ordem ASC`, pqArray(ids))
+		ORDER BY capa DESC, ordem ASC`
+	if coverOnly {
+		query = `
+		SELECT DISTINCT ON (imovel_id) imovel_id, url, coalesce(legenda, '')
+		FROM imovel_midias
+		WHERE tipo = 'FOTO' AND imovel_id = ANY($1::uuid[]) AND coalesce(url, '') <> ''
+		ORDER BY imovel_id, capa DESC, ordem ASC`
+	}
+	rows, err := a.DB().QueryContext(r.Context(), query, pqArray(ids))
 	if err != nil {
 		return err
 	}

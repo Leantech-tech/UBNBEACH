@@ -11,6 +11,9 @@ const dom = new JSDOM(html, {
   pretendToBeVisual: true,
 });
 const { window } = dom;
+window.HTMLMediaElement.prototype.load = () => {};
+window.HTMLMediaElement.prototype.play = async () => {};
+window.HTMLMediaElement.prototype.pause = () => {};
 const doc = window.document;
 
 // fetch mock: lookup 404, create ok, reservas ok

@@ -73,6 +73,9 @@ const PONTOS = {
 function makeDom(url) {
   const dom = new JSDOM(html, { runScripts: 'outside-only', url, pretendToBeVisual: true });
   const { window } = dom;
+  window.HTMLMediaElement.prototype.load = () => {};
+  window.HTMLMediaElement.prototype.play = async () => {};
+  window.HTMLMediaElement.prototype.pause = () => {};
   const calls = [];
   window.fetch = async (u, opts) => {
     const urlStr = String(u);
@@ -89,6 +92,13 @@ function makeDom(url) {
       return { ok: true, status: 200, json: async () => ({
         minStay: 1, regularNights: 3, dailySubtotal: 2100, packages: [], cleaningFee: 0, total: 2100,
       }) };
+    }
+    if (urlStr.includes('/api/imoveis/links')) {
+      return { ok: true, status: 200, json: async () => IMOVEIS.map(({ id, name, empresaId }) => ({ id, name, empresaId })) };
+    }
+    if (urlStr.includes('/api/imoveis/')) {
+      const id = urlStr.split('/api/imoveis/')[1].split('?')[0];
+      return { ok: true, status: 200, json: async () => IMOVEIS.find((item) => item.id === id) };
     }
     if (urlStr.includes('/api/imoveis')) {
       const filtered = urlStr.includes('?nome_fantasia=')
@@ -142,10 +152,10 @@ async function scenarioCatalogRoot() {
     cards[1]?.querySelector('.apt-empresa')?.textContent.includes('Empresa Dois'),
     cards[1]?.querySelector('.apt-empresa')?.textContent
   );
-  check('catálogo busca /api/imoveis SEM filtro', calls.some((c) => c.url === '/api/imoveis'));
+  check('catálogo busca resumo dos imóveis', calls.some((c) => c.url === '/api/imoveis?resumo=1'));
   check(
-    'pontos consultados no catálogo',
-    calls.some((c) => c.url === '/api/pontos-interesse')
+    'pontos não consultados na abertura',
+    !calls.some((c) => c.url === '/api/pontos-interesse')
   );
   check('propaganda Leantech OCULTA na raiz', doc.getElementById('leantechPromo').hasAttribute('hidden'));
   check('seção apartamentos visível', !doc.getElementById('apartamentos').hasAttribute('hidden'));
@@ -257,7 +267,7 @@ async function scenarioLinked() {
   await wait(80);
 
   check('modo empresa busca pelo nome fantasia',
-    calls.some((c) => c.url === '/api/imoveis?nome_fantasia=Empresa+Dois'));
+    calls.some((c) => c.url === '/api/imoveis?nome_fantasia=Empresa+Dois&resumo=1'));
   check(
     'sem selo de empresa no modo empresa',
     doc.querySelector('#apartmentsGrid .apt-empresa') === null
