@@ -69,8 +69,9 @@ Outros projetos na mesma conta podem consumir essa franquia.
 Para vincular outros imóveis, informe `GOOGLE_PLACES_PROFILES` como JSON
 com o ID UUID do imóvel, o `placeId` e o nome do perfil público. Os valores
 substituem associações de mesmo ID do arquivo `server/google_places_profiles.json`.
-Remova uma associação desse arquivo para deixar a integração OAuth do Perfil
-da Empresa atender o imóvel, quando ela estiver disponível.
+Quando o vínculo OAuth tiver o mesmo `placeId` do imóvel, o Perfil da Empresa
+terá prioridade automaticamente. A associação pelo ID evita mostrar avaliações
+de outra empresa. Places será usado quando não houver correspondência.
 
 ### Ativação da API do Perfil da Empresa
 
@@ -116,6 +117,7 @@ da Empresa atender o imóvel, quando ela estiver disponível.
      "11111111-1111-1111-1111-111111111111": {
        "accountId": "123456789",
        "locationId": "987654321",
+         "placeId": "ChIJEXEMPLO",
        "reviewUrl": "https://g.page/r/EXEMPLO/review",
        "mapsUrl": "https://www.google.com/maps/place/EXEMPLO"
      }

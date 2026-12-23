@@ -107,7 +107,7 @@ async function main() {
     findDownloadedClientFile({
       projectId: env.GOOGLE_BUSINESS_PROJECT_ID || 'ubnbeach',
       configuredClientId: env.GOOGLE_BUSINESS_CLIENT_ID || '',
-      configured: !!env.GOOGLE_BUSINESS_REFRESH_TOKEN,
+      configured: !!env.GOOGLE_BUSINESS_REFRESH_TOKEN || !!env.GOOGLE_BUSINESS_CLIENT_SECRET,
     });
   if (!filename || !fs.existsSync(filename)) {
     throw new Error('Arquivo OAuth não encontrado. Informe o JSON ou execute npm run google:salvar-credencial.');
@@ -159,6 +159,7 @@ async function main() {
         nome: location.title || '',
         accountId: account.name.split('/')[1],
         locationId: location.name.split('/')[1],
+        placeId: location.metadata?.placeId || '',
         reviewUrl: location.metadata?.newReviewUri || '',
         mapsUrl: location.metadata?.mapsUri || '',
       });

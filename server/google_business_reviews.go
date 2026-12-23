@@ -25,6 +25,7 @@ import (
 type googleBusinessProfile struct {
 	AccountID  string `json:"accountId"`
 	LocationID string `json:"locationId"`
+	PlaceID    string `json:"placeId,omitempty"`
 	ReviewURL  string `json:"reviewUrl,omitempty"`
 	MapsURL    string `json:"mapsUrl,omitempty"`
 }
@@ -111,7 +112,8 @@ func googleBusinessClientFromEnv() *googleBusinessClient {
 	for companyID, profile := range configured {
 		companyID = strings.ToLower(strings.TrimSpace(companyID))
 		if !isUUID(companyID) || !googleNumericID.MatchString(profile.AccountID) ||
-			!googleNumericID.MatchString(profile.LocationID) {
+			!googleNumericID.MatchString(profile.LocationID) ||
+			(profile.PlaceID != "" && !googlePlaceIDPattern.MatchString(profile.PlaceID)) {
 			log.Print("AVISO: associação de perfil Google inválida; integração desativada")
 			return nil
 		}
@@ -350,13 +352,16 @@ func (a *App) listGoogleAvaliacoes(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return
 	}
+	var placesProfile googlePlacesProfile
+	var hasPlacesProfile bool
 	if a.googlePlaces != nil {
-		if profile, ok := a.googlePlaces.profiles[strings.ToLower(id)]; ok {
-			a.listPlacesAvaliacoes(w, r, id, profile)
-			return
-		}
+		placesProfile, hasPlacesProfile = a.googlePlaces.profiles[strings.ToLower(id)]
 	}
 	if a.googleReviews == nil {
+		if hasPlacesProfile {
+			a.listPlacesAvaliacoes(w, r, id, placesProfile)
+			return
+		}
 		writeJSON(w, http.StatusOK, googleReviewsResponse{})
 		return
 	}
@@ -378,7 +383,12 @@ func (a *App) listGoogleAvaliacoes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profile, ok := a.googleReviews.profiles[strings.ToLower(companyID)]
-	if !ok {
+	// Um imóvel associado ao Maps só usa OAuth quando os Place IDs coincidem.
+	if !ok || (hasPlacesProfile && profile.PlaceID != placesProfile.PlaceID) {
+		if hasPlacesProfile {
+			a.listPlacesAvaliacoes(w, r, id, placesProfile)
+			return
+		}
 		writeJSON(w, http.StatusOK, googleReviewsResponse{})
 		return
 	}

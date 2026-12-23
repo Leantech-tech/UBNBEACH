@@ -30,6 +30,8 @@ const existing = { [other]: { accountId: '123', locationId: '789' } };
 const merged = mergeProfile(existing, profiles, company, profiles[0]);
 assert.deepEqual(merged[other], existing[other]);
 assert.deepEqual(merged[company], profiles[0]);
+assert.equal(mergeProfile({}, profiles, company, { ...profiles[0], placeId: 'ChIJteste' })[company].placeId, 'ChIJteste');
+assert.equal(mergeProfile({}, profiles, company, { ...profiles[0], placeId: '../invalido' })[company].placeId, undefined);
 assert.throws(() => mergeProfile(existing, [profiles[0]], company, profiles[0]));
 assert.throws(() => mergeProfile({}, profiles, 'empresa-invalida', profiles[0]));
 assert.throws(() => updateEnvText('', { TOKEN: 'a\nb' }));

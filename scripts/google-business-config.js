@@ -59,6 +59,7 @@ function mergeProfile(existing, profiles, companyId, selected) {
   merged[companyId.toLowerCase()] = {
     accountId: selected.accountId,
     locationId: selected.locationId,
+    ...(selected.placeId && /^[A-Za-z0-9_-]{1,512}$/.test(selected.placeId) ? { placeId: selected.placeId } : {}),
     ...(selected.reviewUrl ? { reviewUrl: selected.reviewUrl } : {}),
     ...(selected.mapsUrl ? { mapsUrl: selected.mapsUrl } : {}),
   };

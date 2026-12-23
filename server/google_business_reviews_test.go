@@ -139,6 +139,60 @@ func TestGoogleReviewsResponseAndUnavailable(t *testing.T) {
 	}
 }
 
+func TestGoogleBusinessTakesPriorityOverPlaces(t *testing.T) {
+	const property = "22222222-2222-2222-2222-222222222222"
+	const company = "11111111-1111-1111-1111-111111111111"
+	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			fmt.Fprint(w, `{"access_token":"test-token","expires_in":3600}`)
+		case "/v4/accounts/123/locations/456/reviews":
+			fmt.Fprint(w, `{"averageRating":5,"totalReviewCount":1,"reviews":[]}`)
+		default:
+			t.Errorf("consulta inesperada: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer google.Close()
+	app := empresaTestApp(t, func(query string, _ []driver.NamedValue) ([][]driver.Value, error) {
+		if strings.Contains(query, "JOIN empresas") {
+			return [][]driver.Value{{company, "Empresa A"}}, nil
+		}
+		if strings.Contains(query, "FROM imoveis") {
+			return [][]driver.Value{{"Recanto Uba"}}, nil
+		}
+		t.Fatalf("consulta inesperada: %s", query)
+		return nil, nil
+	})
+	app.googleReviews = &googleBusinessClient{
+		profiles:   map[string]googleBusinessProfile{company: {AccountID: "123", LocationID: "456", PlaceID: testPlacesID}},
+		httpClient: google.Client(), tokenURL: google.URL + "/token", reviewsBase: google.URL + "/v4",
+	}
+	app.googlePlaces = &googlePlacesClient{profiles: map[string]googlePlacesProfile{
+		property: {PlaceID: testPlacesID, Name: "Recanto Uba"},
+	}}
+	request := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.SetPathValue("id", property)
+		rec := httptest.NewRecorder()
+		app.listGoogleAvaliacoes(rec, req)
+		return rec
+	}
+	rec := request()
+	var business googleReviewsResponse
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &business) != nil ||
+		!business.Available || business.CompanyName != "Empresa A" || strings.Contains(rec.Body.String(), `"source":"places"`) {
+		t.Fatalf("Perfil da Empresa deveria ter prioridade: %d %s", rec.Code, rec.Body.String())
+	}
+	app.googleReviews.profiles[company] = googleBusinessProfile{AccountID: "123", LocationID: "789", PlaceID: "different"}
+	rec = request()
+	var places googlePlacesResponse
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &places) != nil ||
+		places.Source != "places" || places.Available || places.CompanyName != "Recanto Uba" {
+		t.Fatalf("Places deveria ser usado quando o perfil OAuth é diferente: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestGooglePublicURL(t *testing.T) {
 	for _, tc := range []struct{ raw, want string }{
 		{"https://g.page/r/example/review", "https://g.page/r/example/review"},
