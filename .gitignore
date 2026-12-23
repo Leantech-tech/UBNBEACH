@@ -1,6 +1,7 @@
 # Credenciais e ambiente
 .env
 server/.env
+server/.env.*.tmp
 
 # Dependências
 node_modules/
@@ -12,3 +13,5 @@ server/server
 # Temporários
 .tmp-img/
 *.log
+client_secret*.json
+google-oauth*.json

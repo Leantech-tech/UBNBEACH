@@ -14,6 +14,8 @@ import (
 
 func main() {
 	loadEnvFile(filepath.Join(filepath.Dir(mustExePath()), ".env"))
+	// Também permite iniciar com "go run ." dentro da pasta server.
+	loadEnvFile(".env")
 
 	cfg := ConfigFromEnv()
 
@@ -22,7 +24,7 @@ func main() {
 	// Conexão com banco é feita em background para não bloquear startup.
 	// Criado antes da goroutine para que a conexão, quando estabelecida,
 	// seja publicada no App (e não perdida numa cópia de valor nil).
-	app := &App{}
+	app := &App{googleReviews: googleBusinessClientFromEnv(), googlePlaces: googlePlacesClientFromEnv()}
 
 	go func() {
 		conn, err := sql.Open("postgres", cfg.DSN())
@@ -44,6 +46,13 @@ func main() {
 			log.Printf("AVISO: não foi possível preparar catálogo local OSM: %v", err)
 		} else {
 			go runLocalPOISync(conn)
+		}
+		if app.googlePlaces != nil && app.googlePlaces.key != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if err := ensureGooglePlacesUsageTable(ctx, conn); err != nil {
+				log.Print("AVISO: não foi possível preparar o controle de uso do Google Places")
+			}
+			cancel()
 		}
 		app.db.Store(conn)
 		log.Printf("conectado ao banco %s@%s:%s/%s", cfg.DBUser, cfg.DBHost, cfg.DBPort, cfg.DBName)
@@ -75,6 +84,7 @@ func main() {
 	mux.HandleFunc("GET /api/imoveis/{id}/pontos-proximos", app.listNearbyPlaces)
 	mux.HandleFunc("GET /api/status", app.getStatus)
 	mux.HandleFunc("GET /api/imoveis/{id}/avaliacoes", app.listAvaliacoes)
+	mux.HandleFunc("GET /api/imoveis/{id}/avaliacoes-google", app.listGoogleAvaliacoes)
 	mux.HandleFunc("POST /api/imoveis/{id}/avaliacoes", app.createAvaliacao)
 	mux.HandleFunc("GET /api/clientes/lookup", app.lookupCliente)
 	mux.HandleFunc("POST /api/clientes", app.createCliente)

@@ -4,3 +4,8 @@ node_modules
 server/server.exe
 server/server.exe~
 .tmp-img
+.env
+**/.env
+**/.env.*.tmp
+**/client_secret*.json
+**/google-oauth*.json

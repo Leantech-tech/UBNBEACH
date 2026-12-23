@@ -70,7 +70,9 @@ type ImageDTO struct {
 // é estabelecida em background após o startup e publicada via Store,
 // sem corrida com os handlers que leem via DB().
 type App struct {
-	db atomic.Pointer[sql.DB]
+	db            atomic.Pointer[sql.DB]
+	googleReviews *googleBusinessClient
+	googlePlaces  *googlePlacesClient
 }
 
 // DB retorna a conexão ativa, ou nil se o banco ainda não conectou
@@ -797,7 +799,7 @@ func (a *App) listAvaliacoes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := a.DB().QueryContext(r.Context(), `
-		SELECT id, imovel_id, nome, nota, comentario, created_at
+		SELECT id, imovel_id, nome, nota, coalesce(comentario, ''), created_at
 		FROM avaliacoes
 		WHERE imovel_id = $1::uuid
 		ORDER BY created_at DESC`, imovelID)
@@ -821,6 +823,10 @@ func (a *App) listAvaliacoes(w http.ResponseWriter, r *http.Request) {
 		avaliacoes = append(avaliacoes, av)
 		distribuicao[av.Nota]++
 		somaNotas += av.Nota
+	}
+	if err := rows.Err(); err != nil {
+		respondError(w, err)
+		return
 	}
 
 	var media float64

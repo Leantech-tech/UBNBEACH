@@ -3,124 +3,124 @@ import { openModal } from './modal.js';
 const starFilled = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
 const starEmpty = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
 
-function starsHTML(nota, max = 5, interactive = false, name = 'rating') {
-  const arr = [];
-  for (let i = 1; i <= max; i++) {
-    const filled = i <= nota;
-    arr.push(`
-      <button type="button" class="star-btn ${filled ? 'filled' : ''}" data-value="${i}" ${interactive ? '' : 'disabled'} aria-label="${i} estrela${i > 1 ? 's' : ''}">
-        ${filled ? starFilled : starEmpty}
-      </button>
-    `);
-  }
-  return `<div class="stars${interactive ? ' interactive' : ''}" data-stars="${name}">${arr.join('')}</div>`;
+function starsHTML(nota, interactive = false) {
+  const buttons = [1, 2, 3, 4, 5].map((n) => `
+    <button type="button" class="star-btn ${n <= nota ? 'filled' : ''}" data-value="${n}"
+      ${interactive ? 'aria-pressed="false"' : 'disabled'} aria-label="${n} estrela${n > 1 ? 's' : ''}">
+      ${n <= nota ? starFilled : starEmpty}
+    </button>
+  `).join('');
+  return `<div class="stars${interactive ? ' interactive' : ''}">${buttons}</div>`;
+}
+
+function escapeReviewText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
 }
 
 function formatDateBR(iso) {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  } catch {
-    return iso;
-  }
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function avaliacaoItemHTML(av) {
+function safeGoogleLink(value) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return '';
+    if (host === 'google.com' || host.endsWith('.google.com') ||
+        host === 'google.com.br' || host.endsWith('.google.com.br') ||
+        host === 'g.page' || host === 'maps.app.goo.gl') return url.href;
+  } catch { /* Link ausente ou inválido. */ }
+  return '';
+}
+
+function safePlacesPhoto(value) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+        (host === 'googleusercontent.com' || host.endsWith('.googleusercontent.com') ||
+         host === 'ggpht.com' || host.endsWith('.ggpht.com'))) return url.href;
+  } catch { /* Foto ausente ou inválida. */ }
+  return '';
+}
+
+function safeAttributionLink(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url.href;
+  } catch { /* Link ausente ou inválido. */ }
+  return '';
+}
+
+function reviewItemHTML(review, source, isPlaces = false) {
+  const date = formatDateBR(review.data);
+  const nota = Math.max(1, Math.min(5, Number(review.nota) || 1));
+  const authorUrl = isPlaces ? safeGoogleLink(review.authorUrl) : '';
+  const photoUrl = isPlaces ? safePlacesPhoto(review.authorPhotoUrl) : '';
+  const sourceUrl = isPlaces ? safeGoogleLink(review.sourceUrl) : '';
+  const author = escapeReviewText(review.nome);
   return `
     <article class="review-item">
       <header class="review-header">
-        <strong>${av.nome}</strong>
-        <time>${formatDateBR(av.data)}</time>
+        <div class="review-author">
+          ${photoUrl ? `<img src="${escapeReviewText(photoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+          <strong>${authorUrl ? `<a href="${escapeReviewText(authorUrl)}" target="_blank" rel="noopener noreferrer">${author}</a>` : author}</strong>
+        </div>
+        ${date ? `<time>${date}</time>` : ''}
       </header>
-      <div class="review-stars">${starsHTML(av.nota)}</div>
-      ${av.comentario ? `<p class="review-text">${av.comentario}</p>` : ''}
+      <div class="review-stars">${starsHTML(nota)}</div>
+      <span class="review-source" ${isPlaces ? 'translate="no"' : ''}>${escapeReviewText(source)}</span>
+      ${review.comentario ? `<p class="review-text">${escapeReviewText(review.comentario)}</p>` : ''}
+      ${sourceUrl ? `<a class="review-original" href="${escapeReviewText(sourceUrl)}" target="_blank" rel="noopener noreferrer">Ver avaliação no Google Maps</a>` : ''}
     </article>
   `;
 }
 
-function distribuicaoHTML(dist, total) {
-  const bars = [5, 4, 3, 2, 1].map(n => {
-    const count = dist[n] || 0;
-    const pct = total ? (count / total) * 100 : 0;
+function distributionHTML(dist, total) {
+  const bars = [5, 4, 3, 2, 1].map((n) => {
+    const count = Number(dist[n]) || 0;
+    const pct = total ? Math.min(100, Math.max(0, (count / total) * 100)) : 0;
     return `
       <div class="dist-row">
         <span class="dist-label">${n} <span class="star-icon">${starFilled}</span></span>
         <div class="dist-bar"><span style="width:${pct}%"></span></div>
         <span class="dist-count">${count}</span>
-      </div>
-    `;
+      </div>`;
   }).join('');
   return `<div class="review-distribuicao">${bars}</div>`;
 }
 
-function mediaHTML(media, total) {
-  return `
-    <div class="review-summary">
-      <div class="review-score">
-        <span class="score-value">${media.toFixed(1)}</span>
-        <div class="score-stars">${starsHTML(Math.round(media))}</div>
-        <span class="score-total">${total} avaliação${total !== 1 ? 'ões' : ''}</span>
-      </div>
-      ${distribuicaoHTML({ 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }, 0)}
-    </div>
-  `;
-}
+const countLabel = (n) => `${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
+const scoreLabel = (n) => n.toFixed(1).replace('.', ',');
 
 export function openReviewsModal(imovelId, imovelName, onClose) {
-  let currentData = null;
-
-  async function loadReviews() {
-    try {
-      const res = await fetch(`/api/imoveis/${imovelId}/avaliacoes`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      currentData = await res.json();
-      render();
-    } catch (e) {
-      console.error('Erro ao carregar avaliações:', e);
-      document.getElementById('reviewsList').innerHTML = '<p class="review-error">Erro ao carregar avaliações.</p>';
-    }
-  }
-
-  function render() {
-    const { media, total, distribuicao, avaliacoes } = currentData || { media: 0, total: 0, distribuicao: {}, avaliacoes: [] };
-
-    document.getElementById('reviewsSummary').innerHTML = `
-      <div class="review-summary">
-        <div class="review-score">
-          <span class="score-value">${media.toFixed(1)}</span>
-          <div class="score-stars">${starsHTML(Math.round(media))}</div>
-          <span class="score-total">${total} avaliação${total !== 1 ? 'ões' : ''}</span>
-        </div>
-        ${distribuicaoHTML(distribuicao, total)}
-      </div>
-    `;
-
-    const list = document.getElementById('reviewsList');
-    if (avaliacoes && avaliacoes.length) {
-      list.innerHTML = avaliacoes.map(avaliacaoItemHTML).join('');
-    } else {
-      list.innerHTML = '<p class="review-empty">Nenhuma avaliação ainda. Seja o primeiro a avaliar!</p>';
-    }
-  }
-
+  let localData = null;
+  let localState = 'loading';
+  let googleData = null;
+  let googleState = 'loading';
+  let googleReviews = [];
+  let loadingMore = false;
   let selectedRating = 0;
 
   const html = `
     <div class="reviews-modal">
       <header class="reviews-header">
-        <h3>Avaliações <span class="reviews-property">${imovelName}</span></h3>
+        <h3>Avaliações <span class="reviews-property">${escapeReviewText(imovelName)}</span></h3>
       </header>
       <div class="reviews-body">
-        <section id="reviewsSummary" class="reviews-summary-section"></section>
+        <section id="reviewsSummary" class="reviews-summary-section" aria-live="polite"></section>
         <section class="reviews-form-section">
           <h4>Deixe sua avaliação</h4>
+          <p class="review-notice">Sua avaliação será publicada neste imóvel no site.</p>
           <form id="reviewForm" class="review-form">
             <div class="form-group">
               <label>Sua nota</label>
-              <div class="stars interactive" data-stars="new" id="newRatingStars">
-                ${[1,2,3,4,5].map(i => `<button type="button" class="star-btn" data-value="${i}" aria-label="${i} estrela${i>1?'s':''}">${starEmpty}</button>`).join('')}
-              </div>
-              <input type="hidden" name="nota" id="notaInput" required>
+              <div id="newRatingStars">${starsHTML(0, true)}</div>
+              <input type="hidden" name="nota" id="notaInput">
             </div>
             <div class="form-group">
               <label for="nomeInput">Seu nome <span class="required">*</span></label>
@@ -131,92 +131,224 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
               <textarea id="comentarioInput" name="comentario" rows="3" maxlength="500" placeholder="Conte sua experiência..."></textarea>
             </div>
             <button type="submit" class="btn btn-primary">Enviar avaliação</button>
+            <p class="review-notice" id="reviewFormStatus" role="status" aria-live="polite"></p>
           </form>
         </section>
         <section class="reviews-list-section">
           <h4>O que dizem os hóspedes</h4>
           <div id="reviewsList" class="reviews-list"></div>
+          <div id="reviewsControls" class="review-controls"></div>
         </section>
       </div>
-    </div>
-  `;
+    </div>`;
 
-  const modal = openModal(html, { variant: 'modal-reviews', size: 'large' });
+  const modal = openModal(html, { variant: 'modal-reviews', onBeforeClose: onClose });
 
-  // Intercepta o fechamento para abrir o detalhe ANTES de fechar (evita ver a grade)
-  const originalClose = modal.close;
-  const customClose = () => {
-    if (onClose) onClose(); // mostra o detalhe imediatamente
-    originalClose();
-  };
-  modal.close = customClose;
+  function render() {
+    const summary = modal.body.querySelector('#reviewsSummary');
+    const list = modal.body.querySelector('#reviewsList');
+    const controls = modal.body.querySelector('#reviewsControls');
+    const media = Number(localData?.media) || 0;
+    const total = Number(localData?.total) || 0;
+    const localSummary = localState === 'ready' ? `
+      <div class="review-summary-label">Avaliações deste imóvel no site</div>
+      <div class="review-summary">
+        <div class="review-score">
+          <span class="score-value">${scoreLabel(media)}</span>
+          <div class="score-stars">${starsHTML(Math.round(media))}</div>
+          <span class="score-total">${countLabel(total)}</span>
+        </div>
+        ${distributionHTML(localData.distribuicao || {}, total)}
+      </div>` : localState === 'error'
+      ? '<p class="review-notice">Não foi possível carregar as avaliações do site. <button type="button" class="review-retry" data-retry-local>Tentar novamente</button></p>'
+      : '<p class="review-notice">Carregando avaliações do site...</p>';
 
-  // Substitui o handler do botão X para usar nosso customClose
-  const closeBtn = modal.sheet.querySelector('.modal-close');
-  if (closeBtn) {
-    closeBtn.replaceWith(closeBtn.cloneNode(true));
-    modal.sheet.querySelector('.modal-close').addEventListener('click', customClose);
+    let googleSummary = '';
+    const reviewUrl = safeGoogleLink(googleData?.reviewUrl);
+    const mapsUrl = safeGoogleLink(googleData?.mapsUrl);
+    const isPlaces = googleData?.source === 'places';
+    const googleLinks = `
+      <div class="google-review-links">
+        ${mapsUrl ? `<a href="${escapeReviewText(mapsUrl)}" target="_blank" rel="noopener noreferrer">Ver avaliações no Google Maps</a>` : ''}
+        ${reviewUrl ? `<a href="${escapeReviewText(reviewUrl)}" target="_blank" rel="noopener noreferrer">Avaliar no Google</a>` : ''}
+      </div>`;
+    if (googleState === 'ready' || googleState === 'more-error') {
+      const gMedia = Number(googleData?.media) || 0;
+      const gTotal = Number(googleData?.total) || 0;
+      googleSummary = `
+        <div class="google-review-summary">
+          <div class="review-summary-label">${isPlaces ? '<span class="places-attribution" translate="no">Google Maps</span>' : 'Google'} · ${escapeReviewText(googleData?.companyName || 'Empresa')}</div>
+          <div class="google-review-score">
+            <strong>${gTotal ? scoreLabel(gMedia) : 'Sem notas'}</strong>
+            ${gTotal ? starsHTML(Math.round(gMedia)) : ''}
+            <span>${countLabel(gTotal)}</span>
+          </div>
+          ${isPlaces ? '<p class="review-notice">Até 5 avaliações selecionadas por relevância pelo Google.</p>' : ''}
+          ${isPlaces && Array.isArray(googleData.attributions) ? googleData.attributions.map((item) => {
+            const link = safeAttributionLink(item.url);
+            const name = escapeReviewText(item.name);
+            return name ? `<span class="review-notice">${link ? `<a href="${escapeReviewText(link)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}</span>` : '';
+          }).join(' · ') : ''}
+          ${googleLinks}
+        </div>`;
+    } else if (googleState === 'link-only' || googleState === 'limited') {
+      googleSummary = `<div class="google-review-summary">
+        <div class="review-summary-label"><span class="places-attribution" translate="no">Google Maps</span> · ${escapeReviewText(googleData?.companyName || 'Empresa')}</div>
+        <p class="review-notice">${googleState === 'limited' ? 'O limite mensal de consultas foi atingido.' : 'Consulte as avaliações no Google Maps.'}</p>
+        ${googleLinks}
+      </div>`;
+    } else if (googleState === 'error') {
+      googleSummary = `<p class="review-notice">Avaliações do Google indisponíveis no momento. <button type="button" class="review-retry" data-retry-google>Tentar novamente</button></p>${isPlaces ? googleLinks : ''}`;
+    }
+    summary.innerHTML = localSummary + googleSummary;
+
+    const entries = [
+      ...(Array.isArray(localData?.avaliacoes) ? localData.avaliacoes : [])
+        .map((av) => ({ av, source: 'Site · ' + imovelName })),
+      ...googleReviews.map((av) => ({ av, isPlaces, source: isPlaces ? 'Google Maps' : 'Google · ' + (googleData?.companyName || 'Empresa') })),
+    ].sort((a, b) => (Date.parse(b.av.data) || 0) - (Date.parse(a.av.data) || 0));
+    list.innerHTML = entries.length
+      ? entries.map(({ av, source, isPlaces }) => reviewItemHTML(av, source, isPlaces)).join('')
+      : (localState === 'loading' || googleState === 'loading'
+        ? '<p class="review-empty">Carregando avaliações...</p>'
+        : '<p class="review-empty">Nenhuma avaliação disponível ainda.</p>');
+    controls.innerHTML = googleData?.nextPageToken && (googleState === 'ready' || googleState === 'more-error')
+      ? `<button type="button" class="btn btn-secondary" data-more-google ${loadingMore ? 'disabled' : ''}>${loadingMore ? 'Carregando...' : 'Carregar mais avaliações do Google'}</button>
+        ${googleState === 'more-error' ? '<p class="review-notice">Não foi possível carregar mais avaliações.</p>' : ''}`
+      : '';
   }
 
-  const starsContainer = modal.body.querySelector('#newRatingStars');
-  starsContainer.querySelectorAll('.star-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      selectedRating = parseInt(btn.dataset.value, 10);
-      modal.body.querySelector('#notaInput').value = selectedRating;
-      starsContainer.querySelectorAll('.star-btn').forEach((b, i) => {
-        b.classList.toggle('filled', i < selectedRating);
-        b.innerHTML = i < selectedRating ? starFilled : starEmpty;
-      });
-    });
-    btn.addEventListener('mouseenter', () => {
-      const val = parseInt(btn.dataset.value, 10);
-      starsContainer.querySelectorAll('.star-btn').forEach((b, i) => {
-        b.innerHTML = i < val ? starFilled : starEmpty;
-      });
-    });
-  });
-  starsContainer.addEventListener('mouseleave', () => {
-    starsContainer.querySelectorAll('.star-btn').forEach((b, i) => {
-      b.classList.toggle('filled', i < selectedRating);
-      b.innerHTML = i < selectedRating ? starFilled : starEmpty;
-    });
-  });
-
-  modal.body.querySelector('#reviewForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const nome = form.nome.value.trim();
-    const nota = parseInt(form.nota.value, 10);
-    const comentario = form.comentario.value.trim();
-
-    if (!nome || !nota) return;
-
-    const btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    btn.textContent = 'Enviando...';
-
+  async function loadLocalReviews() {
+    localState = 'loading';
+    render();
     try {
-      const res = await fetch(`/api/imoveis/${imovelId}/avaliacoes`, {
+      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes`);
+      if (!res.ok) throw new Error('Avaliações locais indisponíveis');
+      localData = await res.json();
+      localState = 'ready';
+    } catch {
+      localState = 'error';
+    }
+    render();
+  }
+
+  async function loadGoogleReviews(pageToken = '') {
+    if (loadingMore) return;
+    loadingMore = true;
+    if (!pageToken) googleState = 'loading';
+    render();
+    try {
+      const query = pageToken ? `?pagina=${encodeURIComponent(pageToken)}` : '';
+      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes-google${query}`);
+      const data = await res.json();
+      if (!res.ok && data.source === 'places' && data.enabled) {
+        googleData = data;
+        googleReviews = [];
+        googleState = data.limited ? 'limited' : 'error';
+        return;
+      }
+      if (!res.ok) throw new Error('Avaliações Google indisponíveis');
+      if (!data.enabled) {
+        googleState = 'disabled';
+        googleData = null;
+        googleReviews = [];
+      } else if (data.source === 'places' && !data.available) {
+        googleData = data;
+        googleReviews = [];
+        googleState = 'link-only';
+      } else if (data.available) {
+        googleData = data;
+        const combined = pageToken ? [...googleReviews, ...(data.avaliacoes || [])] : (data.avaliacoes || []);
+        const seen = new Set();
+        googleReviews = combined.filter((review) => {
+          if (!review.id) return true;
+          if (seen.has(review.id)) return false;
+          seen.add(review.id);
+          return true;
+        });
+        googleState = 'ready';
+      } else {
+        throw new Error('Avaliações Google indisponíveis');
+      }
+    } catch {
+      googleState = pageToken ? 'more-error' : 'error';
+    } finally {
+      loadingMore = false;
+      render();
+    }
+  }
+
+  modal.body.addEventListener('click', (event) => {
+    const target = event.target.closest('button');
+    if (!target) return;
+    if (target.hasAttribute('data-retry-local')) loadLocalReviews();
+    if (target.hasAttribute('data-retry-google')) loadGoogleReviews();
+    if (target.hasAttribute('data-more-google') && googleData?.nextPageToken) {
+      loadGoogleReviews(googleData.nextPageToken);
+    }
+  });
+
+  const starsContainer = modal.body.querySelector('#newRatingStars');
+  const buttons = [...starsContainer.querySelectorAll('.star-btn')];
+  function paintStars(value) {
+    buttons.forEach((button, i) => {
+      button.classList.toggle('filled', i < value);
+      button.innerHTML = i < value ? starFilled : starEmpty;
+      button.setAttribute('aria-pressed', String(i < selectedRating));
+    });
+  }
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => {
+      selectedRating = Number(button.dataset.value);
+      modal.body.querySelector('#notaInput').value = selectedRating;
+      paintStars(selectedRating);
+    });
+    button.addEventListener('mouseenter', () => paintStars(Number(button.dataset.value)));
+  });
+  starsContainer.addEventListener('mouseleave', () => paintStars(selectedRating));
+
+  modal.body.querySelector('#reviewForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const nome = form.elements.namedItem('nome').value.trim();
+    const nota = Number(form.elements.namedItem('nota').value);
+    const comentario = form.elements.namedItem('comentario').value.trim();
+    const status = modal.body.querySelector('#reviewFormStatus');
+    status.textContent = '';
+    if (!nome || !nota) {
+      status.textContent = 'Escolha uma nota e informe seu nome.';
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'Enviando...';
+    try {
+      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, nota, comentario })
+        body: JSON.stringify({ nome, nota, comentario }),
       });
       if (!res.ok) throw new Error('Erro ao enviar');
       form.reset();
       selectedRating = 0;
-      starsContainer.querySelectorAll('.star-btn').forEach((b, i) => {
-        b.classList.remove('filled');
-        b.innerHTML = starEmpty;
-      });
+      paintStars(0);
       modal.body.querySelector('#notaInput').value = '';
-      await loadReviews();
-    } catch (err) {
-      alert('Erro ao enviar avaliação: ' + err.message);
+      status.textContent = 'Avaliação enviada com sucesso.';
+      await loadLocalReviews();
+    } catch {
+      status.textContent = 'Não foi possível enviar a avaliação. Tente novamente.';
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Enviar avaliação';
+      button.disabled = false;
+      button.textContent = 'Enviar avaliação';
     }
   });
 
-  loadReviews();
+  render();
+  loadLocalReviews();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(imovelId)) {
+    loadGoogleReviews();
+  } else {
+    googleState = 'disabled';
+    render();
+  }
 }

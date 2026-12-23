@@ -5,7 +5,12 @@
   "description": "Site do Bem Estar — apartamentos de temporada em Ubatuba.",
   "scripts": {
     "build": "esbuild assets/js/main.js --bundle --format=iife --minify --outfile=assets/js/bundle.js && esbuild assets/css/styles.css --minify --outfile=assets/css/styles.min.css",
-    "optimize:images": "node scripts/optimize-images.js"
+    "optimize:images": "node scripts/optimize-images.js",
+    "test:reviews": "node scripts/verify-reviews.js",
+    "setup:google": "node scripts/google-business-setup.js",
+    "google:salvar-credencial": "node scripts/google-business-save-client.js",
+    "google:places:configurar": "node scripts/google-places-configure.js",
+    "test:google-setup": "node scripts/verify-google-setup.js"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
