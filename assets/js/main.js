@@ -224,6 +224,13 @@ function renderApartments(filtered = null) {
   if (!grid || isPromoRoute()) return;
 
   const list = filtered ?? APARTMENTS;
+  const results = document.getElementById('aptResults');
+  if (results) {
+    const count = `${list.length} ${list.length === 1 ? 'imóvel' : 'imóveis'}`;
+    results.textContent = filtered && list.length !== APARTMENTS.length
+      ? `Exibindo ${count} de ${APARTMENTS.length} imóveis`
+      : `${count} disponível${list.length === 1 ? '' : 'is'}`;
+  }
 
   if (list.length === 0) {
     grid.innerHTML = filtered

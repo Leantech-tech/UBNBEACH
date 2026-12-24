@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
 
-  <link rel="stylesheet" href="/assets/css/styles.min.css?v=73" />
+  <link rel="stylesheet" href="/assets/css/styles.min.css?v=74" />
 </head>
 <body>
 
@@ -215,8 +215,7 @@
           <p class="eyebrow">Escolha o seu</p>
           <h2>Imóvel</h2>
           <p class="section-sub">
-            Quatro opções pensadas para famílias e grupos que querem aproveitar a Enseada com
-            espaço, conforto e praticidade.
+            Encontre o imóvel ideal para sua estadia em Ubatuba.
           </p>
         </header>
         <form class="apt-filters" id="aptFilters" aria-label="Filtrar imóveis">
@@ -239,6 +238,7 @@
           <button type="reset" class="btn btn-outline apt-filter-reset">Limpar</button>
         </form>
 
+        <p class="apt-results" id="aptResults" role="status" aria-live="polite"></p>
         <div class="apartments-grid" id="apartmentsGrid"><!-- renderizado via JS --></div>
       </div>
     </section>
@@ -289,6 +289,6 @@
 
   <div id="modal-root"></div>
 
-  <script src="/assets/js/bundle.js?v=86" defer></script>
+  <script src="/assets/js/bundle.js?v=87" defer></script>
 </body>
 </html>
