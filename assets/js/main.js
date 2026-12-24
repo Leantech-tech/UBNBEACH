@@ -5,7 +5,6 @@ import { propertySlugs, sharedPropertySlug } from './property-links.js';
 import { showToast } from './toast.js';
 import {
   ICONS,
-  amenityIcon,
   formatGuests,
   plural,
   buildWhatsAppLink,
@@ -170,9 +169,6 @@ function applyCompany(empresa) {
 }
 
 function apartmentCard(apartment, index) {
-  const amenities = Array.isArray(apartment.amenities) ? apartment.amenities : [];
-  const amenitiesPreview = amenities.slice(0, 3);
-  const extra = amenities.length - amenitiesPreview.length;
   const cover =
     (Array.isArray(apartment.imageDetails) && apartment.imageDetails.find((image) => image?.url)?.url) ||
     (Array.isArray(apartment.images) && apartment.images[0]) ||
@@ -194,14 +190,8 @@ function apartmentCard(apartment, index) {
         }
 
         <ul class="apt-meta">
-          <li>${ICONS.users}<span>${apartment.capacity}</span></li>
+          <li>${ICONS.users}<span>${formatGuests(apartment.capacity)}</span></li>
           <li>${ICONS.bedroom}<span>${plural(apartment.bedrooms, 'quarto', 'quartos')}</span></li>
-          <li>${ICONS.bed}<span>${plural(apartment.beds, 'cama', 'camas')}</span></li>
-        </ul>
-
-        <ul class="apt-amenities">
-          ${amenitiesPreview.map((a) => `<li>${amenityIcon(a)}<span>${a}</span></li>`).join('')}
-          ${extra > 0 ? `<li class="apt-more">+${extra}</li>` : ''}
         </ul>
 
         <div class="apt-foot">
