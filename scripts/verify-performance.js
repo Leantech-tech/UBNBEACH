@@ -34,7 +34,8 @@ async function main() {
   const { document } = window;
   Object.defineProperty(window.navigator, 'connection', { value: { saveData: true } });
   window.HTMLMediaElement.prototype.load = () => {};
-  window.HTMLMediaElement.prototype.play = async () => {};
+  let playCalls = 0;
+  window.HTMLMediaElement.prototype.play = async () => { playCalls++; };
   window.HTMLMediaElement.prototype.pause = () => {};
   const calls = [];
   let resolveLinks;
@@ -64,16 +65,15 @@ async function main() {
   document.querySelector('[data-gallery-open]').click();
   assert(document.body.textContent.includes('2 fotos'));
 
-  await delay(600);
   const source = document.querySelector('.hero-bg source');
-  assert(source.hasAttribute('data-src'));
-  document.querySelector('[data-hero-video-toggle]').click();
   assert(source.hasAttribute('src'));
+  assert.equal(document.querySelector('[data-hero-video-toggle]'), null);
+  assert(playCalls > 0);
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.querySelector('.modal-detail .modal-close').click();
   await delay(350);
   window.close();
-  console.log('PASS catálogo leve, detalhes sob demanda, links e vídeo com economia de dados');
+  console.log('PASS catálogo leve, detalhes sob demanda, links e vídeo automático');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

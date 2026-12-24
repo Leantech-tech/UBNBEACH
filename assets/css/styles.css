@@ -584,21 +584,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   );
 }
 
-.hero-video-toggle {
-  position: absolute;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  z-index: 2;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 999px;
-  background: rgba(8, 32, 38, 0.75);
-  color: #fff;
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
 .hero-content {
   position: relative;
   z-index: 1;

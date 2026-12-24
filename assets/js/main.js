@@ -447,91 +447,33 @@ function initHeroTitle() {
 function initHeroVideo() {
   const video = document.querySelector('.hero-bg video');
   const source = video?.querySelector('source[data-src]');
-  const toggle = document.querySelector('[data-hero-video-toggle]');
-  if (!video || !source || !toggle) return;
+  if (!video || !source) return;
 
   video.muted = true;
   video.defaultMuted = true;
+  video.autoplay = true;
   video.loop = true;
   video.playsInline = true;
+  source.src = source.dataset.src;
+  source.removeAttribute('data-src');
+  video.load();
 
-  const connection = navigator.connection;
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const smallScreen = window.matchMedia?.('(max-width: 760px)').matches;
-  const limitedData = connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
-  let enabled = false;
-  let loaded = false;
-  let interacted = false;
-  let visible = !('IntersectionObserver' in window);
-  toggle.hidden = false;
-
-  const syncPlayback = () => {
-    toggle.textContent = enabled ? 'Pausar animação' : 'Reproduzir animação';
-    if (!enabled || !visible || document.hidden) {
-      video.pause();
-      return;
-    }
-
-    if (!loaded) {
-      loaded = true;
-      source.src = source.dataset.src || source.getAttribute('src');
-      source.removeAttribute('data-src');
-      video.load();
-    }
-
+  const play = () => {
     try {
       video.play()?.catch((error) => {
-        if (error?.name === 'AbortError') return;
-        enabled = false;
-        toggle.textContent = 'Reproduzir animação';
+        if (error?.name === 'NotAllowedError') {
+          document.addEventListener('pointerdown', play, { once: true });
+        }
       });
-    } catch {
-      enabled = false;
-      toggle.textContent = 'Reproduzir animação';
-    }
+    } catch {}
   };
-
-  toggle.addEventListener('click', () => {
-    interacted = true;
-    enabled = !enabled;
-    syncPlayback();
+  video.addEventListener('canplay', play, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) play();
   });
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver((entries) => {
-      visible = entries.some((entry) => entry.isIntersecting);
-      syncPlayback();
-    }, { threshold: 0.01 });
-    observer.observe(video);
-  }
-
-  document.addEventListener('visibilitychange', syncPlayback);
-  const startAnimation = () => {
-    if (interacted) return;
-    enabled = true;
-    syncPlayback();
-  };
-  // A imagem de capa aparece primeiro. Em conexões limitadas e celulares,
-  // o vídeo só é baixado se o visitante escolher reproduzi-lo.
-  if (!reducedMotion && !smallScreen && !limitedData) {
-    const schedule = () => {
-      if ('requestIdleCallback' in window) window.requestIdleCallback(startAnimation, { timeout: 3000 });
-      else window.setTimeout(startAnimation, 1500);
-    };
-    if (document.readyState === 'complete') schedule();
-    else window.addEventListener('load', schedule, { once: true });
-  }
+  window.addEventListener('pageshow', play);
+  play();
 }
-
-/* ============================================================
- *  Modo propaganda (rota /detalhes)
- * ------------------------------------------------------------
- *  Em site.com/detalhes o site vira a página de apresentação da
- *  Leantech Automação (criadora do sistema): as seções de imóveis
- *  e como funciona saem de cena e aparece a
- *  propaganda. Nas demais rotas — raiz (catálogo de todas as
- *  empresas) ou /<nome-fantasia> (empresa vinculada) - o site funciona
- *  normalmente.
- * ============================================================ */
 function setupPromoMode() {
   if (!isPromoRoute()) return;
 
