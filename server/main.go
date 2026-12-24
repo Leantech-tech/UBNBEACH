@@ -77,6 +77,19 @@ func main() {
 		`); err != nil {
 			log.Printf("AVISO: não foi possível criar tabela avaliacoes: %v", err)
 		}
+		if _, err := conn.ExecContext(context.Background(), `
+			CREATE TABLE IF NOT EXISTS avaliacoes_empresas (
+				id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+				empresa_id UUID NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+				nome VARCHAR(100) NOT NULL,
+				nota SMALLINT NOT NULL CHECK (nota BETWEEN 1 AND 5),
+				comentario TEXT,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+			);
+			CREATE INDEX IF NOT EXISTS idx_avaliacoes_empresas_empresa ON avaliacoes_empresas(empresa_id, created_at DESC);
+		`); err != nil {
+			log.Printf("AVISO: não foi possível criar tabela avaliacoes_empresas: %v", err)
+		}
 	}()
 
 	mux := http.NewServeMux()
@@ -94,6 +107,9 @@ func main() {
 	mux.HandleFunc("GET /api/imoveis/{id}/avaliacoes", app.listAvaliacoes)
 	mux.HandleFunc("GET /api/imoveis/{id}/avaliacoes-google", app.listGoogleAvaliacoes)
 	mux.HandleFunc("POST /api/imoveis/{id}/avaliacoes", app.createAvaliacao)
+	mux.HandleFunc("GET /api/empresas/{id}/avaliacoes", app.listEmpresaAvaliacoes)
+	mux.HandleFunc("POST /api/empresas/{id}/avaliacoes", app.createEmpresaAvaliacao)
+	mux.HandleFunc("GET /api/empresas/{id}/avaliacoes-google", app.listEmpresaGoogleAvaliacoes)
 	mux.HandleFunc("GET /api/clientes/lookup", app.lookupCliente)
 	mux.HandleFunc("POST /api/clientes", app.createCliente)
 	mux.HandleFunc("POST /api/reservas", app.createReserva)

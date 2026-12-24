@@ -348,8 +348,9 @@ func (c *googleBusinessClient) reviews(ctx context.Context, profile googleBusine
 func (a *App) listGoogleAvaliacoes(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	id := r.PathValue("id")
+	companyRequest := r.PathValue("empresa") == "1"
 	if !isUUID(id) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "empresa ou imóvel não encontrado"})
 		return
 	}
 	var placesProfile googlePlacesProfile
@@ -370,12 +371,19 @@ func (a *App) listGoogleAvaliacoes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var companyID, companyName string
-	err := a.DB().QueryRowContext(r.Context(), `
+	var err error
+	if companyRequest {
+		err = a.DB().QueryRowContext(r.Context(), `
+			SELECT id::text, coalesce(nullif(nome_fantasia, ''), razao_social, '')
+			FROM empresas WHERE id = $1::uuid`, id).Scan(&companyID, &companyName)
+	} else {
+		err = a.DB().QueryRowContext(r.Context(), `
 		SELECT e.id::text, coalesce(nullif(e.nome_fantasia, ''), e.razao_social, '')
 		FROM imoveis i JOIN empresas e ON e.id = i.empresa_id
 		WHERE i.id = $1::uuid AND i.status = 'ATIVO'`, id).Scan(&companyID, &companyName)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "empresa ou imóvel não encontrado"})
 		return
 	}
 	if err != nil {

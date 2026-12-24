@@ -41,11 +41,11 @@ async function main() {
     return { ok: true, json: async () => data };
   };
   window.eval(bundle);
-  window.Reviews.initReviewsSection(ids.map((id, i) => ({ id, name: 'Casa ' + i })));
+  window.Reviews.initReviewsSection(ids.map((id, i) => ({ id: 'property-' + i, empresaId: id, empresaNome: 'Empresa ' + i })));
   assert.equal(calls.length, 0, 'Não carrega avaliações antes da seção entrar em vista');
   intersect([{ isIntersecting: true }]);
   assert.equal(calls.length, 2, 'Busca somente o imóvel selecionado');
-  const picker = doc.getElementById('reviewProperty');
+  const picker = doc.getElementById('reviewCompany');
   picker.value = ids[1];
   picker.dispatchEvent(new window.Event('change'));
   await until(() => doc.querySelector('.review-item')?.textContent.includes('Site Atual'));

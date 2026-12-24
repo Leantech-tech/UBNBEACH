@@ -99,26 +99,36 @@ const scoreLabel = (n) => n.toFixed(1).replace('.', ',');
 
 export function initReviewsSection(apartments) {
   const section = document.getElementById('avaliacoes');
-  const select = document.getElementById('reviewProperty');
+  const select = document.getElementById('reviewCompany');
   const content = document.getElementById('reviewSectionContent');
   if (!section || !select || !content || section.hidden) return;
-  select.replaceChildren(...apartments.map((apartment) => {
+  const companies = new Map();
+  apartments.forEach((apartment) => {
+    const id = apartment.empresaId || apartment.empresaNome || apartment.id;
+    if (!companies.has(String(id))) companies.set(String(id), {
+      id: String(id), name: apartment.empresaNome || apartment.name,
+      googleId: apartment.empresaId || apartment.id,
+    });
+  });
+  const list = [...companies.values()];
+  select.replaceChildren(...list.map((company) => {
     const option = document.createElement('option');
-    option.value = apartment.id;
-    option.textContent = apartment.name + (apartment.empresaNome ? ` · ${apartment.empresaNome}` : '');
+    option.value = company.id;
+    option.textContent = company.name;
+    option.dataset.googleId = company.googleId;
     return option;
   }));
   select.disabled = !apartments.length;
   if (!apartments.length) {
-    content.innerHTML = '<p class="review-empty">As avaliações aparecerão aqui quando houver imóveis disponíveis.</p>';
+    content.innerHTML = '<p class="review-empty">As avaliações aparecerão aqui quando houver empresas cadastradas.</p>';
     return;
   }
   let loadedId = '';
   const load = () => {
-    const apartment = apartments.find((item) => String(item.id) === select.value);
-    if (!apartment || loadedId === select.value) return;
+    const company = list.find((item) => item.id === select.value);
+    if (!company || loadedId === select.value) return;
     loadedId = select.value;
-    createReviewsView(apartment.id, apartment.name, { container: content });
+    createReviewsView(company.googleId, company.name, { container: content, companyId: company.id });
   };
   select.onchange = load;
   // A abertura do catálogo não consulta as avaliações de todos os imóveis.
@@ -135,23 +145,23 @@ export function initReviewsSection(apartments) {
   }
 }
 
-export function showReviewsSection(imovelId) {
+export function showReviewsSection(empresaId) {
   const section = document.getElementById('avaliacoes');
-  const select = document.getElementById('reviewProperty');
+  const select = document.getElementById('reviewCompany');
   if (!section || section.hidden || !select ||
-      !Array.from(select.options).some((option) => option.value === String(imovelId))) return false;
-  select.value = imovelId;
+      !Array.from(select.options).some((option) => option.value === String(empresaId))) return false;
+  select.value = empresaId;
   select.dispatchEvent(new Event('change', { bubbles: true }));
   section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   select.focus({ preventScroll: true });
   return true;
 }
 
-export function openReviewsModal(imovelId, imovelName, onClose) {
-  createReviewsView(imovelId, imovelName, { onClose });
+export function openReviewsModal(imovelId, imovelName, onClose, empresaId) {
+  createReviewsView(imovelId, imovelName, { onClose, companyId: empresaId || imovelId });
 }
 
-function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
+function createReviewsView(imovelId, imovelName, { onClose, container, companyId } = {}) {
   const inline = Boolean(container);
   const prefix = inline ? 'section-' : '';
   let selectedSource = 'site';
@@ -173,7 +183,7 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
         ${inline ? '<details class="review-compose"><summary>Escrever uma avaliação neste imóvel <span aria-hidden="true">＋</span></summary>' : ''}
         <section class="reviews-form-section">
           <h4>Deixe sua avaliação</h4>
-          <p class="review-notice">Sua avaliação será publicada neste imóvel no site.</p>
+          <p class="review-notice">Sua avaliação será publicada para esta empresa no site.</p>
           <form id="reviewForm" class="review-form">
             <div class="form-group">
               <label>Sua nota</label>
@@ -194,9 +204,9 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
         </section>
         ${inline ? '</details>' : ''}
         <section class="reviews-list-section">
-          <h4>O que dizem os hóspedes</h4>
+          <h4>O que dizem os clientes</h4>
           ${inline ? `<div class="review-source-filter" role="group" aria-label="Origem das avaliações">
-            <button type="button" data-review-source="site" aria-pressed="true">Neste imóvel</button>
+            <button type="button" data-review-source="site" aria-pressed="true">No site</button>
             <button type="button" data-review-source="google" aria-pressed="false">No Google</button>
           </div>` : ''}
           <div id="reviewsList" class="reviews-list"></div>
@@ -216,6 +226,7 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
     modal = openModal(html, { variant: 'modal-reviews', onBeforeClose: onClose });
   }
   const find = (id) => modal.body.querySelector(`#${prefix}${id}`);
+  let loadVersion = 0;
 
   function render() {
     const summary = find('reviewsSummary');
@@ -224,7 +235,7 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
     const media = Number(localData?.media) || 0;
     const total = Number(localData?.total) || 0;
     const localSummary = localState === 'ready' ? `
-      <div class="review-summary-label">Avaliações deste imóvel no site</div>
+      <div class="review-summary-label">Avaliações da empresa no site</div>
       <div class="review-summary">
         <div class="review-score">
           <span class="score-value">${total ? scoreLabel(media) : '—'}</span>
@@ -299,16 +310,19 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
   }
 
   async function loadLocalReviews() {
+    const version = loadVersion;
     localState = 'loading';
     render();
     try {
-      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes`);
+      const res = await fetch(`/api/empresas/${encodeURIComponent(companyId)}/avaliacoes`);
       if (!res.ok) throw new Error('Avaliações locais indisponíveis');
       const data = await res.json();
       if (!data || !Array.isArray(data.avaliacoes)) throw new Error('Resposta de avaliações inválida');
+      if (version !== loadVersion) return;
       localData = data;
       localState = 'ready';
     } catch {
+      if (version !== loadVersion) return;
       localState = 'error';
     }
     render();
@@ -316,13 +330,15 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
 
   async function loadGoogleReviews(pageToken = '') {
     if (loadingMore) return;
+    const version = loadVersion;
     loadingMore = true;
     if (!pageToken) googleState = 'loading';
     render();
     try {
       const query = pageToken ? `?pagina=${encodeURIComponent(pageToken)}` : '';
-      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes-google${query}`);
+      const res = await fetch(`/api/empresas/${encodeURIComponent(companyId)}/avaliacoes-google${query}`);
       const data = await res.json();
+      if (version !== loadVersion) return;
       if (!res.ok && data.source === 'places' && data.enabled) {
         googleData = data;
         googleReviews = [];
@@ -353,10 +369,13 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
         throw new Error('Avaliações Google indisponíveis');
       }
     } catch {
+      if (version !== loadVersion) return;
       googleState = pageToken ? 'more-error' : 'error';
     } finally {
-      loadingMore = false;
-      render();
+      if (version === loadVersion) {
+        loadingMore = false;
+        render();
+      }
     }
   }
 
@@ -412,7 +431,7 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
     button.disabled = true;
     button.textContent = 'Enviando...';
     try {
-      const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes`, {
+      const res = await fetch(`/api/empresas/${encodeURIComponent(companyId)}/avaliacoes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nome, nota, comentario }),
@@ -434,7 +453,7 @@ function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
 
   render();
   loadLocalReviews();
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(imovelId)) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) {
     loadGoogleReviews();
   } else {
     googleState = 'disabled';

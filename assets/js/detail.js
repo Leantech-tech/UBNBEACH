@@ -340,7 +340,7 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
 
   const detailOverlay = modal.sheet.closest('.modal-overlay');
   modal.body.querySelector('[data-action="reviews"]')?.addEventListener('click', () => {
-    if (!shared && showReviewsSection(apartment.id)) {
+    if (!shared && showReviewsSection(apartment.empresaId)) {
       modal.close();
       return;
     }
@@ -348,7 +348,7 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
     if (detailOverlay) detailOverlay.style.display = 'none';
     openReviewsModal(apartment.id, apartment.name, () => {
       if (detailOverlay) detailOverlay.style.display = 'flex';
-    });
+    }, apartment.empresaId);
   });
 
   // Remove listeners e pedidos pendentes em qualquer caminho de fechamento.
