@@ -438,30 +438,41 @@ function initHeroVideo() {
   const source = video?.querySelector('source[data-src]');
   if (!video || !source) return;
 
-  video.muted = true;
-  video.defaultMuted = true;
-  video.autoplay = true;
-  video.loop = true;
-  video.playsInline = true;
-  source.src = source.dataset.src;
-  source.removeAttribute('data-src');
-  video.load();
+  let started = false;
+  const start = () => {
+    if (started || !source.dataset.src) return;
+    started = true;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    source.src = source.dataset.src;
+    source.removeAttribute('data-src');
+    video.load();
 
-  const play = () => {
-    try {
-      video.play()?.catch((error) => {
-        if (error?.name === 'NotAllowedError') {
-          document.addEventListener('pointerdown', play, { once: true });
-        }
-      });
-    } catch {}
+    const play = () => {
+      try {
+        video.play()?.catch((error) => {
+          if (error?.name === 'NotAllowedError') {
+            document.addEventListener('pointerdown', play, { once: true });
+          }
+        });
+      } catch {}
+    };
+    video.addEventListener('canplay', play, { once: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) play();
+    });
+    window.addEventListener('pageshow', play);
+    play();
   };
-  video.addEventListener('canplay', play, { once: true });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) play();
-  });
-  window.addEventListener('pageshow', play);
-  play();
+
+  // Prioriza o HTML, a capa e a primeira resposta da API antes do vídeo pesado.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 1400 });
+  else window.setTimeout(start, 500);
+  window.addEventListener('pointerdown', start, { once: true, passive: true });
 }
 function setupPromoMode() {
   if (!isPromoRoute()) return;

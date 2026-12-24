@@ -35,6 +35,8 @@ async function main() {
   Object.defineProperty(window.navigator, 'connection', { value: { saveData: true } });
   window.HTMLMediaElement.prototype.load = () => {};
   let playCalls = 0;
+  let startIdleWork;
+  window.requestIdleCallback = (callback) => { startIdleWork = callback; return 1; };
   window.HTMLMediaElement.prototype.play = async () => { playCalls++; };
   window.HTMLMediaElement.prototype.pause = () => {};
   const calls = [];
@@ -66,8 +68,12 @@ async function main() {
   assert(document.body.textContent.includes('2 fotos'));
 
   const source = document.querySelector('.hero-bg source');
-  assert(source.hasAttribute('src'));
+  assert(source.hasAttribute('data-src'));
+  assert(!source.hasAttribute('src'), 'vídeo pesado aguarda o carregamento inicial');
   assert.equal(document.querySelector('[data-hero-video-toggle]'), null);
+  assert.equal(playCalls, 0);
+  startIdleWork();
+  assert(source.hasAttribute('src'));
   assert(playCalls > 0);
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.querySelector('.modal-detail .modal-close').click();
