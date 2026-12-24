@@ -97,7 +97,64 @@ function distributionHTML(dist, total) {
 const countLabel = (n) => `${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
 const scoreLabel = (n) => n.toFixed(1).replace('.', ',');
 
+export function initReviewsSection(apartments) {
+  const section = document.getElementById('avaliacoes');
+  const select = document.getElementById('reviewProperty');
+  const content = document.getElementById('reviewSectionContent');
+  if (!section || !select || !content || section.hidden) return;
+  select.replaceChildren(...apartments.map((apartment) => {
+    const option = document.createElement('option');
+    option.value = apartment.id;
+    option.textContent = apartment.name + (apartment.empresaNome ? ` · ${apartment.empresaNome}` : '');
+    return option;
+  }));
+  select.disabled = !apartments.length;
+  if (!apartments.length) {
+    content.innerHTML = '<p class="review-empty">As avaliações aparecerão aqui quando houver imóveis disponíveis.</p>';
+    return;
+  }
+  let loadedId = '';
+  const load = () => {
+    const apartment = apartments.find((item) => String(item.id) === select.value);
+    if (!apartment || loadedId === select.value) return;
+    loadedId = select.value;
+    createReviewsView(apartment.id, apartment.name, { container: content });
+  };
+  select.onchange = load;
+  // A abertura do catálogo não consulta as avaliações de todos os imóveis.
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        load();
+      }
+    }, { rootMargin: '150px' });
+    observer.observe(section);
+  } else {
+    load();
+  }
+}
+
+export function showReviewsSection(imovelId) {
+  const section = document.getElementById('avaliacoes');
+  const select = document.getElementById('reviewProperty');
+  if (!section || section.hidden || !select ||
+      !Array.from(select.options).some((option) => option.value === String(imovelId))) return false;
+  select.value = imovelId;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  select.focus({ preventScroll: true });
+  return true;
+}
+
 export function openReviewsModal(imovelId, imovelName, onClose) {
+  createReviewsView(imovelId, imovelName, { onClose });
+}
+
+function createReviewsView(imovelId, imovelName, { onClose, container } = {}) {
+  const inline = Boolean(container);
+  const prefix = inline ? 'section-' : '';
+  let selectedSource = 'site';
   let localData = null;
   let localState = 'loading';
   let googleData = null;
@@ -108,11 +165,12 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
 
   const html = `
     <div class="reviews-modal">
-      <header class="reviews-header">
+      <header class="reviews-header" ${inline ? 'hidden' : ''}>
         <h3>Avaliações <span class="reviews-property">${escapeReviewText(imovelName)}</span></h3>
       </header>
       <div class="reviews-body">
         <section id="reviewsSummary" class="reviews-summary-section" aria-live="polite"></section>
+        ${inline ? '<details class="review-compose"><summary>Escrever uma avaliação neste imóvel <span aria-hidden="true">＋</span></summary>' : ''}
         <section class="reviews-form-section">
           <h4>Deixe sua avaliação</h4>
           <p class="review-notice">Sua avaliação será publicada neste imóvel no site.</p>
@@ -134,27 +192,42 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
             <p class="review-notice" id="reviewFormStatus" role="status" aria-live="polite"></p>
           </form>
         </section>
+        ${inline ? '</details>' : ''}
         <section class="reviews-list-section">
           <h4>O que dizem os hóspedes</h4>
+          ${inline ? `<div class="review-source-filter" role="group" aria-label="Origem das avaliações">
+            <button type="button" data-review-source="site" aria-pressed="true">Neste imóvel</button>
+            <button type="button" data-review-source="google" aria-pressed="false">No Google</button>
+          </div>` : ''}
           <div id="reviewsList" class="reviews-list"></div>
           <div id="reviewsControls" class="review-controls"></div>
         </section>
       </div>
     </div>`;
 
-  const modal = openModal(html, { variant: 'modal-reviews', onBeforeClose: onClose });
+  let modal;
+  if (inline) {
+    const body = document.createElement('div');
+    body.className = 'reviews-inline';
+    body.innerHTML = html.replace(/\b(id|for)="([^"]+)"/g, (_, attr, id) => `${attr}="${prefix}${id}"`);
+    container.replaceChildren(body);
+    modal = { body };
+  } else {
+    modal = openModal(html, { variant: 'modal-reviews', onBeforeClose: onClose });
+  }
+  const find = (id) => modal.body.querySelector(`#${prefix}${id}`);
 
   function render() {
-    const summary = modal.body.querySelector('#reviewsSummary');
-    const list = modal.body.querySelector('#reviewsList');
-    const controls = modal.body.querySelector('#reviewsControls');
+    const summary = find('reviewsSummary');
+    const list = find('reviewsList');
+    const controls = find('reviewsControls');
     const media = Number(localData?.media) || 0;
     const total = Number(localData?.total) || 0;
     const localSummary = localState === 'ready' ? `
       <div class="review-summary-label">Avaliações deste imóvel no site</div>
       <div class="review-summary">
         <div class="review-score">
-          <span class="score-value">${scoreLabel(media)}</span>
+          <span class="score-value">${total ? scoreLabel(media) : '—'}</span>
           <div class="score-stars">${starsHTML(Math.round(media))}</div>
           <span class="score-total">${countLabel(total)}</span>
         </div>
@@ -200,19 +273,26 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
     } else if (googleState === 'error') {
       googleSummary = `<p class="review-notice">Avaliações do Google indisponíveis no momento. <button type="button" class="review-retry" data-retry-google>Tentar novamente</button></p>${isPlaces ? googleLinks : ''}`;
     }
-    summary.innerHTML = localSummary + googleSummary;
+    if (inline) {
+      if (!googleSummary) googleSummary = `<p class="review-notice">${googleState === 'loading' ? 'Carregando avaliações do Google...' : 'Este imóvel ainda não tem um perfil do Google vinculado.'}</p>`;
+      summary.innerHTML = `<div class="review-overview review-overview-site"><p class="review-panel-tag">NO SITE · IMÓVEL</p>${localSummary}</div>
+        <div class="review-overview review-overview-google"><p class="review-panel-tag">NO GOOGLE · PERFIL VINCULADO</p>${googleSummary}<p class="review-panel-context">A nota do Google pertence ao perfil identificado acima.</p></div>`;
+    } else {
+      summary.innerHTML = localSummary + googleSummary;
+    }
 
     const entries = [
       ...(Array.isArray(localData?.avaliacoes) ? localData.avaliacoes : [])
-        .map((av) => ({ av, source: 'Site · ' + imovelName })),
-      ...googleReviews.map((av) => ({ av, isPlaces, source: isPlaces ? 'Google Maps' : 'Google · ' + (googleData?.companyName || 'Empresa') })),
-    ].sort((a, b) => (Date.parse(b.av.data) || 0) - (Date.parse(a.av.data) || 0));
+        .map((av) => ({ av, origin: 'site', source: 'Site · ' + imovelName })),
+      ...googleReviews.map((av) => ({ av, origin: 'google', isPlaces, source: isPlaces ? 'Google Maps' : 'Google · ' + (googleData?.companyName || 'Empresa') })),
+    ].filter((entry) => !inline || entry.origin === selectedSource)
+      .sort((a, b) => (Date.parse(b.av.data) || 0) - (Date.parse(a.av.data) || 0));
     list.innerHTML = entries.length
       ? entries.map(({ av, source, isPlaces }) => reviewItemHTML(av, source, isPlaces)).join('')
-      : (localState === 'loading' || googleState === 'loading'
+      : ((inline ? (selectedSource === 'site' ? localState : googleState) === 'loading' : localState === 'loading' || googleState === 'loading')
         ? '<p class="review-empty">Carregando avaliações...</p>'
-        : '<p class="review-empty">Nenhuma avaliação disponível ainda.</p>');
-    controls.innerHTML = googleData?.nextPageToken && (googleState === 'ready' || googleState === 'more-error')
+        : '<p class="review-empty">Nenhuma avaliação disponível nesta seleção. Consulte o painel acima para mais informações.</p>');
+    controls.innerHTML = (!inline || selectedSource === 'google') && googleData?.nextPageToken && (googleState === 'ready' || googleState === 'more-error')
       ? `<button type="button" class="btn btn-secondary" data-more-google ${loadingMore ? 'disabled' : ''}>${loadingMore ? 'Carregando...' : 'Carregar mais avaliações do Google'}</button>
         ${googleState === 'more-error' ? '<p class="review-notice">Não foi possível carregar mais avaliações.</p>' : ''}`
       : '';
@@ -224,7 +304,9 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
     try {
       const res = await fetch(`/api/imoveis/${encodeURIComponent(imovelId)}/avaliacoes`);
       if (!res.ok) throw new Error('Avaliações locais indisponíveis');
-      localData = await res.json();
+      const data = await res.json();
+      if (!data || !Array.isArray(data.avaliacoes)) throw new Error('Resposta de avaliações inválida');
+      localData = data;
       localState = 'ready';
     } catch {
       localState = 'error';
@@ -281,6 +363,13 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
   modal.body.addEventListener('click', (event) => {
     const target = event.target.closest('button');
     if (!target) return;
+    if (target.dataset.reviewSource) {
+      selectedSource = target.dataset.reviewSource;
+      modal.body.querySelectorAll('[data-review-source]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.reviewSource === selectedSource));
+      });
+      render();
+    }
     if (target.hasAttribute('data-retry-local')) loadLocalReviews();
     if (target.hasAttribute('data-retry-google')) loadGoogleReviews();
     if (target.hasAttribute('data-more-google') && googleData?.nextPageToken) {
@@ -288,7 +377,7 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
     }
   });
 
-  const starsContainer = modal.body.querySelector('#newRatingStars');
+  const starsContainer = find('newRatingStars');
   const buttons = [...starsContainer.querySelectorAll('.star-btn')];
   function paintStars(value) {
     buttons.forEach((button, i) => {
@@ -300,20 +389,20 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
   buttons.forEach((button) => {
     button.addEventListener('click', () => {
       selectedRating = Number(button.dataset.value);
-      modal.body.querySelector('#notaInput').value = selectedRating;
+      find('notaInput').value = selectedRating;
       paintStars(selectedRating);
     });
     button.addEventListener('mouseenter', () => paintStars(Number(button.dataset.value)));
   });
   starsContainer.addEventListener('mouseleave', () => paintStars(selectedRating));
 
-  modal.body.querySelector('#reviewForm').addEventListener('submit', async (event) => {
+  find('reviewForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target;
     const nome = form.elements.namedItem('nome').value.trim();
     const nota = Number(form.elements.namedItem('nota').value);
     const comentario = form.elements.namedItem('comentario').value.trim();
-    const status = modal.body.querySelector('#reviewFormStatus');
+    const status = find('reviewFormStatus');
     status.textContent = '';
     if (!nome || !nota) {
       status.textContent = 'Escolha uma nota e informe seu nome.';
@@ -332,7 +421,7 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
       form.reset();
       selectedRating = 0;
       paintStars(0);
-      modal.body.querySelector('#notaInput').value = '';
+      find('notaInput').value = '';
       status.textContent = 'Avaliação enviada com sucesso.';
       await loadLocalReviews();
     } catch {
