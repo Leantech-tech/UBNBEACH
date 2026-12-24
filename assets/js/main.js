@@ -3,7 +3,6 @@ import { APARTMENTS as FALLBACK_APARTMENTS } from './apartments.js';
 import { openApartmentDetail } from './detail.js';
 import { propertySlugs, sharedPropertySlug } from './property-links.js';
 import { showToast } from './toast.js';
-import { initReviewsSection } from './reviews.js';
 import {
   ICONS,
   buildWhatsAppLink,
@@ -468,13 +467,12 @@ function setupPromoMode() {
   if (!isPromoRoute()) return;
 
   document.getElementById('apartamentos')?.setAttribute('hidden', '');
-  document.getElementById('avaliacoes')?.setAttribute('hidden', '');
   document.getElementById('como-funciona')?.setAttribute('hidden', '');
   document.getElementById('leantechPromo')?.removeAttribute('hidden');
 
   // Esconde os links de navegação das seções removidas
   document
-    .querySelectorAll('a[href="#apartamentos"], a[href="#como-funciona"], a[href="#avaliacoes"]')
+    .querySelectorAll('a[href="#apartamentos"], a[href="#como-funciona"]')
     .forEach((a) => a.setAttribute('hidden', ''));
 
   // Na propaganda não há para quem reservar: some os botões de
@@ -608,7 +606,6 @@ function startSite() {
     .then(() => {
       refreshApartmentFilterOptions();
       renderApartments(applyApartmentFilters());
-      if (!isPromoRoute()) initReviewsSection(APARTMENTS);
     })
     .catch(() => {});
 }

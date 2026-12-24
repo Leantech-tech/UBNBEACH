@@ -272,14 +272,8 @@ func (a *App) listPlacesAvaliacoes(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 	var propertyName string
-	var err error
-	if r.PathValue("empresa") == "1" {
-		err = a.DB().QueryRowContext(r.Context(), `
-			SELECT coalesce(nullif(nome_fantasia, ''), razao_social, '') FROM empresas WHERE id = $1::uuid`, id).Scan(&propertyName)
-	} else {
-		err = a.DB().QueryRowContext(r.Context(), `
-			SELECT coalesce(titulo, '') FROM imoveis WHERE id = $1::uuid AND status = 'ATIVO'`, id).Scan(&propertyName)
-	}
+	err := a.DB().QueryRowContext(r.Context(), `
+		SELECT coalesce(titulo, '') FROM imoveis WHERE id = $1::uuid AND status = 'ATIVO'`, id).Scan(&propertyName)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return

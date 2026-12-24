@@ -25,18 +25,11 @@ O mapa incorporado do imóvel usa OpenStreetMap. O link para traçar a rota até
 
 ## Avaliações do Google
 
-A seção **Avaliações**, após a lista de imóveis, tem um seletor de imóvel,
-dois painéis de notas e botões para alternar os comentários do site e do Google.
-O formulário **Escrever uma avaliação neste imóvel** fica recolhido até ser aberto.
-As avaliações locais continuam vinculadas ao imóvel; a nota do Google pertence
-ao perfil identificado no painel. As médias são exibidas separadamente.
-
-O botão **Avaliações** no detalhe seleciona o imóvel nessa seção. Links exclusivos
-de imóveis continuam oferecendo a consulta e o formulário dentro de uma janela,
-sem sair do link compartilhado. As consultas começam quando a seção entra em
-vista e carregam apenas o imóvel selecionado.
-
-Verificações: `npm run test:reviews` e `node scripts/verify-reviews-section.js`.
+O botão **Avaliar** mantém o formulário do site dentro da página. As avaliações
+locais continuam vinculadas ao imóvel. As avaliações do Perfil da Empresa no
+Google aparecem na mesma lista, identificadas com o nome da empresa e a origem
+Google. As médias ficam separadas porque os perfis avaliam a empresa e o
+formulário do site avalia o imóvel.
 
 Uma avaliação enviada pelo site fica no site. A API oficial permite ler
 avaliações do Google e responder como proprietário. Para publicar no Google, o

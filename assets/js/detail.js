@@ -2,7 +2,7 @@ import { openModal } from './modal.js';
 import { openBooking } from './booking.js';
 import { createGallery } from './gallery.js';
 import { renderNearby } from './nearby.js';
-import { openReviewsModal, showReviewsSection } from './reviews.js';
+import { openReviewsModal } from './reviews.js';
 import { propertyLink } from './property-links.js';
 import {
   ICONS,
@@ -234,7 +234,7 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
 
         <div class="detail-top-actions">
           ${apartment.available ? `<button type="button" class="btn btn-primary detail-availability" data-action="rent">Ver disponibilidade ${ICONS.arrowRight}</button>` : ''}
-          <button type="button" class="btn btn-secondary detail-review" data-action="reviews">Avaliações ${ICONS.star || ''}</button>
+          <button type="button" class="btn btn-secondary detail-review" data-action="reviews">Avaliar ${ICONS.star || ''}</button>
         </div>
 
         ${shareURL ? `<div class="detail-share">
@@ -340,15 +340,11 @@ export function openApartmentDetail(apartment, { apartments = [], linkApartments
 
   const detailOverlay = modal.sheet.closest('.modal-overlay');
   modal.body.querySelector('[data-action="reviews"]')?.addEventListener('click', () => {
-    if (!shared && showReviewsSection(apartment.empresaId)) {
-      modal.close();
-      return;
-    }
     // Esconde o modal de detalhes (não fecha) para evitar flash da grade
     if (detailOverlay) detailOverlay.style.display = 'none';
     openReviewsModal(apartment.id, apartment.name, () => {
       if (detailOverlay) detailOverlay.style.display = 'flex';
-    }, apartment.empresaId);
+    });
   });
 
   // Remove listeners e pedidos pendentes em qualquer caminho de fechamento.
