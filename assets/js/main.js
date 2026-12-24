@@ -5,8 +5,6 @@ import { propertySlugs, sharedPropertySlug } from './property-links.js';
 import { showToast } from './toast.js';
 import {
   ICONS,
-  formatGuests,
-  plural,
   buildWhatsAppLink,
   guardImage,
   isPromoRoute,
@@ -189,14 +187,8 @@ function apartmentCard(apartment, index) {
             : ''
         }
 
-        <ul class="apt-meta">
-          <li>${ICONS.users}<span>${formatGuests(apartment.capacity)}</span></li>
-          <li>${ICONS.bedroom}<span>${plural(apartment.bedrooms, 'quarto', 'quartos')}</span></li>
-        </ul>
-
         <div class="apt-foot">
           <div class="apt-price">
-            <span>${apartment.price ? 'a partir de' : 'Investimento'}</span>
             <strong>${apartment.price ?? 'Sob consulta'}</strong>
           </div>
           ${
