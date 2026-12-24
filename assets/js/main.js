@@ -182,7 +182,7 @@ function apartmentCard(apartment, index) {
 
       <div class="apt-body">
         <h3>${apartment.name}</h3>
-        <p class="apt-location">${ICONS.pin}<span>${apartment.location}</span></p>
+        ${apartment.location ? `<p class="apt-location">${ICONS.pin}<span>${apartment.location}</span></p>` : ''}
         ${
           !linkedCompany() && apartment.empresaNome
             ? `<p class="apt-empresa">${ICONS.building}<span>Anunciado por ${apartment.empresaNome}</span></p>`

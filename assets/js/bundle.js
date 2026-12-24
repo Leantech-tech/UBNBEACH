@@ -381,7 +381,7 @@
 
       <div class="apt-body">
         <h3>${e.name}</h3>
-        <p class="apt-location">${f.pin}<span>${e.location}</span></p>
+        ${e.location?`<p class="apt-location">${f.pin}<span>${e.location}</span></p>`:""}
         ${!re()&&e.empresaNome?`<p class="apt-empresa">${f.building}<span>Anunciado por ${e.empresaNome}</span></p>`:""}
 
         <ul class="apt-meta">
