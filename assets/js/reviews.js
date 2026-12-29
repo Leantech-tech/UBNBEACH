@@ -135,7 +135,10 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
           </form>
         </section>
         <section class="reviews-list-section">
-          <h4>O que dizem os hóspedes</h4>
+          <div class="reviews-list-header">
+            <h4>O que dizem os hóspedes</h4>
+            <div id="googleReviewsAction"></div>
+          </div>
           <div id="reviewsList" class="reviews-list"></div>
           <div id="reviewsControls" class="review-controls"></div>
         </section>
@@ -166,6 +169,12 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
     summary.innerHTML = localSummary;
 
     const isPlaces = googleData?.source === 'places';
+
+    const mapsUrl = safeGoogleLink(googleData?.mapsUrl);
+    const googleAction = modal.body.querySelector('#googleReviewsAction');
+    googleAction.innerHTML = mapsUrl
+      ? `<a class="btn btn-secondary reviews-google-btn" href="${escapeReviewText(mapsUrl)}" target="_blank" rel="noopener noreferrer">Avaliações do Google</a>`
+      : '';
 
     const entries = [
       ...(Array.isArray(localData?.avaliacoes) ? localData.avaliacoes : [])

@@ -2880,7 +2880,10 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
 }
 .review-form textarea { resize: vertical; min-height: 80px; }
 
+.reviews-list-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
 .reviews-list-section h4 { font-family: var(--font-body); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold-strong); margin-bottom: 1.2rem; }
+.reviews-list-header h4 { margin-bottom: 0; }
+.reviews-google-btn { padding: 0.55rem 0.9rem; font-size: 0.82rem; }
 
 .reviews-list { display: flex; flex-direction: column; gap: 1.2rem; }
 .review-item {

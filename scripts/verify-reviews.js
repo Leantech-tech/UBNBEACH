@@ -63,6 +63,10 @@ async function main() {
   assert.match(page.doc.querySelector('#reviewsList').textContent, /Google · Empresa A/);
   assert(!page.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
   assert(!page.doc.body.textContent.includes('Avaliar no Google'));
+  const googleButton = page.doc.querySelector('#googleReviewsAction a');
+  assert.equal(googleButton.textContent, 'Avaliações do Google');
+  assert.equal(googleButton.getAttribute('href'), 'https://www.google.com/maps/example');
+  assert.equal(googleButton.getAttribute('target'), '_blank');
   assert.equal(page.doc.querySelector('#reviewsList img, #reviewsList script, #reviewsList b'), null);
   assert.match(page.doc.querySelector('#reviewsList').textContent, /<script>bad\(\)<\/script>/);
   page.doc.querySelector('[data-more-google]').click();
@@ -112,6 +116,9 @@ async function main() {
     assert.equal(fallback.doc.querySelector('.google-review-links'), null);
     assert(!fallback.doc.body.textContent.includes('Ver avaliações no Google Maps'));
     assert(!fallback.doc.body.textContent.includes('Avaliar no Google'));
+    const fallbackButton = fallback.doc.querySelector('#googleReviewsAction a');
+    assert.equal(fallbackButton.textContent, 'Avaliações do Google');
+    assert(fallbackButton.getAttribute('href').startsWith('https://maps.google.com/'));
     fallback.dom.window.close();
   }
   console.log('Avaliações verificadas.');
