@@ -107,8 +107,9 @@ function renderPropertyLocation(mount, apartment) {
       let embedURL;
       try {
         const candidate = new URL(String(data.embedUrl ?? ''));
-        if (candidate.protocol === 'https:' && candidate.hostname === 'www.google.com' &&
-            candidate.pathname === '/maps' && candidate.searchParams.get('output') === 'embed') {
+        if (candidate.protocol === 'https:' && candidate.hostname === 'www.openstreetmap.org' &&
+            candidate.pathname === '/export/embed.html' && candidate.searchParams.has('bbox') &&
+            candidate.searchParams.has('marker')) {
           embedURL = candidate.href;
         }
       } catch {
@@ -134,10 +135,10 @@ function renderPropertyLocation(mount, apartment) {
         if (!frame?.isConnected || controller.signal.aborted) return;
         mapObserver?.disconnect();
         mapObserver = null;
-        frame.innerHTML = `<iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+        frame.innerHTML = `<iframe title="Mapa com a localização do imóvel no OpenStreetMap" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
       };
-      // No celular, o mapa fica abaixo do conteúdo inicial do modal. Criá-lo
-      // enquanto está fora da tela faz o Google desenhar só parte dos tiles.
+      // No celular, o mapa fica abaixo do conteúdo inicial do modal.
+      // Aguarda o card entrar na tela para evitar trabalho fora da área visível.
       if (window.matchMedia('(max-width: 760px)').matches && 'IntersectionObserver' in window) {
         mapObserver = new IntersectionObserver((entries) => {
           if (entries.some((entry) => entry.isIntersecting)) loadMap();

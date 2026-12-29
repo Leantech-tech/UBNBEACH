@@ -158,7 +158,7 @@ func (a *App) redirectImovelToGoogleMaps(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, googleMapsDirectionsURL(destination), http.StatusFound)
 }
 
-// O mapa do imóvel usa a incorporação pública do Google Maps, sem chave de
+// O mapa do imóvel usa a incorporação pública do OpenStreetMap, sem chave de
 // API. A rota também é aberta no Google Maps por URL. As coordenadas
 // continuam fora dos campos JSON do catálogo.
 func (a *App) getImovelMapEmbed(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +190,7 @@ func (a *App) getImovelMapEmbed(w http.ResponseWriter, r *http.Request) {
 	}
 	center := fmt.Sprintf("%.7f,%.7f", lat.Float64, lon.Float64)
 	mapURL := googleMapsDirectionsURL(center)
-	embedURL := googleMapsEmbedURL(lat.Float64, lon.Float64)
+	embedURL := openStreetMapEmbedURL(lat.Float64, lon.Float64)
 	writeJSON(w, http.StatusOK, map[string]string{"embedUrl": embedURL, "mapUrl": mapURL})
 }
 
@@ -372,14 +372,13 @@ func googleMapsDirectionsURL(destination string) string {
 	return "https://www.google.com/maps/dir/?" + query.Encode()
 }
 
-func googleMapsEmbedURL(lat, lon float64) string {
+func openStreetMapEmbedURL(lat, lon float64) string {
 	query := url.Values{
-		"q":      {fmt.Sprintf("%.7f,%.7f", lat, lon)},
-		"z":      {"16"},
-		"hl":     {"pt-BR"},
-		"output": {"embed"},
+		"bbox":   {fmt.Sprintf("%.7f,%.7f,%.7f,%.7f", lon-0.005, lat-0.0035, lon+0.005, lat+0.0035)},
+		"layer":  {"mapnik"},
+		"marker": {fmt.Sprintf("%.7f,%.7f", lat, lon)},
 	}
-	return "https://www.google.com/maps?" + query.Encode()
+	return "https://www.openstreetmap.org/export/embed.html?" + query.Encode()
 }
 
 func validGeo(lat, lon float64) bool {
