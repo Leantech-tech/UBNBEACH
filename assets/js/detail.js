@@ -4,6 +4,7 @@ import { createGallery } from './gallery.js';
 import { renderNearby } from './nearby.js';
 import { openReviewsModal } from './reviews.js';
 import { propertyLink } from './property-links.js';
+import { renderPropertyMap } from './property-map.js';
 import {
   ICONS,
   amenityIcon,
@@ -92,6 +93,7 @@ function renderPropertyLocation(mount, apartment) {
 
   const controller = new AbortController();
   let mapObserver;
+  let stopMap;
   void fetch(`/api/imoveis/${encodeURIComponent(apartment.id)}/mapa-embed`, { signal: controller.signal })
     .then(async (response) => {
       if (!content?.isConnected || controller.signal.aborted) return;
@@ -104,18 +106,20 @@ function renderPropertyLocation(mount, apartment) {
         return;
       }
       const data = await response.json();
-      let embedURL;
+      let coordinates;
       try {
         const candidate = new URL(String(data.embedUrl ?? ''));
         if (candidate.protocol === 'https:' && candidate.hostname === 'www.openstreetmap.org' &&
             candidate.pathname === '/export/embed.html' && candidate.searchParams.has('bbox') &&
             candidate.searchParams.has('marker')) {
-          embedURL = candidate.href;
+          const parts = candidate.searchParams.get('marker').split(',').map(Number);
+          if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) &&
+              Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180) coordinates = parts;
         }
       } catch {
         // Se o mapa falhar, mantém o link de rota do Google Maps.
       }
-      if (!embedURL) {
+      if (!coordinates) {
         showFallback('Não foi possível carregar o mapa do imóvel agora.');
         return;
       }
@@ -135,7 +139,7 @@ function renderPropertyLocation(mount, apartment) {
         if (!frame?.isConnected || controller.signal.aborted) return;
         mapObserver?.disconnect();
         mapObserver = null;
-        frame.innerHTML = `<iframe title="Mapa com a localização do imóvel no OpenStreetMap" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+        stopMap = renderPropertyMap(frame, coordinates[0], coordinates[1]);
       };
       // No celular, o mapa fica abaixo do conteúdo inicial do modal.
       // Aguarda o card entrar na tela para evitar trabalho fora da área visível.
@@ -154,6 +158,7 @@ function renderPropertyLocation(mount, apartment) {
   return () => {
     controller.abort();
     mapObserver?.disconnect();
+    stopMap?.();
   };
 }
 

@@ -7,6 +7,7 @@
     "build": "node scripts/optimize-site-images.js && esbuild assets/js/main.js --bundle --format=iife --minify --outfile=assets/js/bundle.js && esbuild assets/css/styles.css --minify --outfile=assets/css/styles.min.css && node scripts/precompress-assets.js",
     "optimize:images": "node scripts/optimize-images.js",
     "test:reviews": "node scripts/verify-reviews.js",
+    "test:map": "node scripts/verify-property-map.js",
     "setup:google": "node scripts/google-business-setup.js",
     "google:salvar-credencial": "node scripts/google-business-save-client.js",
     "google:places:configurar": "node scripts/google-places-configure.js",
