@@ -67,6 +67,12 @@ function mergeProfile(existing, profiles, companyId, selected) {
 }
 
 async function listCompanies(env) {
+  const selectedId = String(env.GOOGLE_BUSINESS_COMPANY_ID || '').trim();
+  if (selectedId) {
+    if (!uuid.test(selectedId)) throw new Error('GOOGLE_BUSINESS_COMPANY_ID invalido.');
+    const name = String(env.GOOGLE_BUSINESS_COMPANY_NAME || 'Empresa vinculada').trim();
+    return [{ id: selectedId, nome: name || 'Empresa vinculada' }];
+  }
   const { Client } = require('pg');
   if (!env.DB_HOST || !env.DB_PORT || !env.DB_NAME || !env.DB_USER) {
     throw new Error('Configure as variáveis DB do servidor antes de associar a empresa.');

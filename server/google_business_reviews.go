@@ -384,7 +384,7 @@ func (a *App) listGoogleAvaliacoes(w http.ResponseWriter, r *http.Request) {
 	}
 	profile, ok := a.googleReviews.profiles[strings.ToLower(companyID)]
 	// Um imóvel associado ao Maps só usa OAuth quando os Place IDs coincidem.
-	if !ok || (hasPlacesProfile && profile.PlaceID != placesProfile.PlaceID) {
+	if !ok || !hasPlacesProfile || profile.PlaceID == "" || profile.PlaceID != placesProfile.PlaceID {
 		if hasPlacesProfile {
 			a.listPlacesAvaliacoes(w, r, id, placesProfile)
 			return
