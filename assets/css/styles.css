@@ -119,6 +119,18 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .btn-primary:hover { background: var(--accent-strong); transform: translateY(-2px); }
 
+.btn-secondary {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.btn-secondary:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
 .btn-whatsapp {
   background: var(--wa);
   color: #fff;
@@ -2883,7 +2895,24 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
 .reviews-list-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
 .reviews-list-section h4 { font-family: var(--font-body); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold-strong); margin-bottom: 1.2rem; }
 .reviews-list-header h4 { margin-bottom: 0; }
-.reviews-google-btn { padding: 0.55rem 0.9rem; font-size: 0.82rem; }
+.reviews-google-btn {
+  padding: 0.65rem 1.15rem;
+  font-size: 0.88rem;
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 6px 16px rgba(14, 74, 85, 0.24);
+}
+.reviews-google-btn:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #fff;
+  transform: translateY(-2px);
+}
+.reviews-google-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 
 .reviews-list { display: flex; flex-direction: column; gap: 1.2rem; }
 .review-item {
