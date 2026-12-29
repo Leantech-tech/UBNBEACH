@@ -60,7 +60,8 @@ async function main() {
   const page = open();
   await until(() => page.doc.querySelectorAll('.review-item').length === 2);
   assert.match(page.doc.querySelector('.review-item').textContent, /Ana/);
-  assert.match(page.doc.querySelector('#reviewsSummary').textContent, /Google · Empresa A/);
+  assert.match(page.doc.querySelector('#reviewsList').textContent, /Google · Empresa A/);
+  assert(!page.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
   assert.equal(page.doc.querySelector('#reviewsList img, #reviewsList script, #reviewsList b'), null);
   assert.match(page.doc.querySelector('#reviewsList').textContent, /<script>bad\(\)<\/script>/);
   page.doc.querySelector('[data-more-google]').click();
@@ -91,17 +92,22 @@ async function main() {
       sourceUrl: 'https://maps.google.com/review/1', data: '2026-03-01T12:00:00Z' }],
   }});
   await until(() => places.doc.querySelector('.review-author img'));
-  assert.match(places.doc.querySelector('#reviewsSummary').textContent, /Google Maps.*Recanto Uba/);
-  assert.match(places.doc.querySelector('#reviewsSummary').textContent, /relevância/);
+  assert.match(places.doc.querySelector('#reviewsList').textContent, /Google Maps/);
+  assert.match(places.doc.querySelector('#reviewsControls').textContent, /selecionadas por relev/);
+  assert(!places.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
   assert(places.doc.querySelector('.review-original[href="https://maps.google.com/review/1"]'));
   assert.equal(places.doc.querySelector('#reviewsList script'), null);
   assert.equal(places.doc.querySelector('[data-more-google]'), null);
   places.dom.window.close();
 
-  for (const [status, limited, message] of [[200, false, /Consulte/], [429, true, /limite mensal/]]) {
+  for (const [status, limited, message] of [[200, false, null], [429, true, /limite mensal/]]) {
     const fallback = open(true, { status, data: { source: 'places', enabled: true, available: false, limited,
       companyName: 'Recanto Uba', mapsUrl: 'https://maps.google.com/?cid=1' } });
-    await until(() => message.test(fallback.doc.querySelector('#reviewsSummary').textContent));
+    await until(() => message
+      ? message.test(fallback.doc.querySelector('#reviewsControls').textContent)
+      : fallback.doc.querySelector('.review-item') && fallback.doc.querySelector('.google-review-links a'));
+    assert(!/Google Maps · Recanto Uba|Consulte as avaliações/.test(fallback.doc.querySelector('#reviewsSummary').textContent));
+    assert.equal(fallback.doc.querySelector('.google-review-summary'), null);
     assert(fallback.doc.querySelector('.google-review-links a'));
     fallback.dom.window.close();
   }

@@ -133,6 +133,7 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
             <button type="submit" class="btn btn-primary">Enviar avaliação</button>
             <p class="review-notice" id="reviewFormStatus" role="status" aria-live="polite"></p>
           </form>
+          <div id="googleReviewLinks" class="google-review-links"></div>
         </section>
         <section class="reviews-list-section">
           <h4>O que dizem os hóspedes</h4>
@@ -163,44 +164,16 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
       ? '<p class="review-notice">Não foi possível carregar as avaliações do site. <button type="button" class="review-retry" data-retry-local>Tentar novamente</button></p>'
       : '<p class="review-notice">Carregando avaliações do site...</p>';
 
-    let googleSummary = '';
+    summary.innerHTML = localSummary;
+
+    const googleLinksHost = modal.body.querySelector('#googleReviewLinks');
     const reviewUrl = safeGoogleLink(googleData?.reviewUrl);
     const mapsUrl = safeGoogleLink(googleData?.mapsUrl);
     const isPlaces = googleData?.source === 'places';
-    const googleLinks = `
-      <div class="google-review-links">
-        ${mapsUrl ? `<a href="${escapeReviewText(mapsUrl)}" target="_blank" rel="noopener noreferrer">Ver avaliações no Google Maps</a>` : ''}
-        ${reviewUrl ? `<a href="${escapeReviewText(reviewUrl)}" target="_blank" rel="noopener noreferrer">Avaliar no Google</a>` : ''}
-      </div>`;
-    if (googleState === 'ready' || googleState === 'more-error') {
-      const gMedia = Number(googleData?.media) || 0;
-      const gTotal = Number(googleData?.total) || 0;
-      googleSummary = `
-        <div class="google-review-summary">
-          <div class="review-summary-label">${isPlaces ? '<span class="places-attribution" translate="no">Google Maps</span>' : 'Google'} · ${escapeReviewText(googleData?.companyName || 'Empresa')}</div>
-          <div class="google-review-score">
-            <strong>${gTotal ? scoreLabel(gMedia) : 'Sem notas'}</strong>
-            ${gTotal ? starsHTML(Math.round(gMedia)) : ''}
-            <span>${countLabel(gTotal)}</span>
-          </div>
-          ${isPlaces ? '<p class="review-notice">Até 5 avaliações selecionadas por relevância pelo Google.</p>' : ''}
-          ${isPlaces && Array.isArray(googleData.attributions) ? googleData.attributions.map((item) => {
-            const link = safeAttributionLink(item.url);
-            const name = escapeReviewText(item.name);
-            return name ? `<span class="review-notice">${link ? `<a href="${escapeReviewText(link)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}</span>` : '';
-          }).join(' · ') : ''}
-          ${googleLinks}
-        </div>`;
-    } else if (googleState === 'link-only' || googleState === 'limited') {
-      googleSummary = `<div class="google-review-summary">
-        <div class="review-summary-label"><span class="places-attribution" translate="no">Google Maps</span> · ${escapeReviewText(googleData?.companyName || 'Empresa')}</div>
-        <p class="review-notice">${googleState === 'limited' ? 'O limite mensal de consultas foi atingido.' : 'Consulte as avaliações no Google Maps.'}</p>
-        ${googleLinks}
-      </div>`;
-    } else if (googleState === 'error') {
-      googleSummary = `<p class="review-notice">Avaliações do Google indisponíveis no momento. <button type="button" class="review-retry" data-retry-google>Tentar novamente</button></p>${isPlaces ? googleLinks : ''}`;
-    }
-    summary.innerHTML = localSummary + googleSummary;
+    googleLinksHost.innerHTML = (mapsUrl || reviewUrl)
+      ? `${mapsUrl ? `<a href="${escapeReviewText(mapsUrl)}" target="_blank" rel="noopener noreferrer">Ver avaliações no Google Maps</a>` : ''}
+         ${reviewUrl ? `<a href="${escapeReviewText(reviewUrl)}" target="_blank" rel="noopener noreferrer">Avaliar no Google</a>` : ''}`
+      : '';
 
     const entries = [
       ...(Array.isArray(localData?.avaliacoes) ? localData.avaliacoes : [])
@@ -212,10 +185,27 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
       : (localState === 'loading' || googleState === 'loading'
         ? '<p class="review-empty">Carregando avaliações...</p>'
         : '<p class="review-empty">Nenhuma avaliação disponível ainda.</p>');
-    controls.innerHTML = googleData?.nextPageToken && (googleState === 'ready' || googleState === 'more-error')
-      ? `<button type="button" class="btn btn-secondary" data-more-google ${loadingMore ? 'disabled' : ''}>${loadingMore ? 'Carregando...' : 'Carregar mais avaliações do Google'}</button>
-        ${googleState === 'more-error' ? '<p class="review-notice">Não foi possível carregar mais avaliações.</p>' : ''}`
-      : '';
+    const controlsParts = [];
+    if (googleState === 'error') {
+      controlsParts.push('<p class="review-notice">Avaliações do Google indisponíveis no momento. <button type="button" class="review-retry" data-retry-google>Tentar novamente</button></p>');
+    }
+    if (googleState === 'limited') {
+      controlsParts.push('<p class="review-notice">O limite mensal de consultas do Google foi atingido.</p>');
+    }
+    if (isPlaces && googleState === 'ready') {
+      controlsParts.push('<p class="review-notice">Até 5 avaliações selecionadas por relevância pelo Google.</p>');
+      const attributions = Array.isArray(googleData?.attributions) ? googleData.attributions.map((item) => {
+        const link = safeAttributionLink(item.url);
+        const name = escapeReviewText(item.name);
+        return name ? (link ? `<a href="${escapeReviewText(link)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name) : '';
+      }).filter(Boolean).join(' · ') : '';
+      if (attributions) controlsParts.push(`<p class="review-notice">${attributions}</p>`);
+    }
+    if (googleData?.nextPageToken && (googleState === 'ready' || googleState === 'more-error')) {
+      controlsParts.push(`<button type="button" class="btn btn-secondary" data-more-google ${loadingMore ? 'disabled' : ''}>${loadingMore ? 'Carregando...' : 'Carregar mais avaliações do Google'}</button>
+        ${googleState === 'more-error' ? '<p class="review-notice">Não foi possível carregar mais avaliações.</p>' : ''}`);
+    }
+    controls.innerHTML = controlsParts.join('');
   }
 
   async function loadLocalReviews() {
