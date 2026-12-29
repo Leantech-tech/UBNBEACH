@@ -91,6 +91,7 @@ function renderPropertyLocation(mount, apartment) {
   }
 
   const controller = new AbortController();
+  let mapObserver;
   void fetch(`/api/imoveis/${encodeURIComponent(apartment.id)}/mapa-embed`, { signal: controller.signal })
     .then(async (response) => {
       if (!content?.isConnected || controller.signal.aborted) return;
@@ -126,15 +127,33 @@ function renderPropertyLocation(mount, apartment) {
       } catch {
         // Mantém o endpoint próprio como rota de fallback.
       }
-      content.innerHTML = `<div class="detail-map-frame">
-        <iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" style="position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-      </div>
+      content.innerHTML = `<div class="detail-map-frame"><p class="detail-map-loading">Carregando mapa.</p></div>
       <a class="detail-map-open detail-map-open-inline" href="${esc(routeURL)}" target="_blank" rel="noopener noreferrer">Traçar rota no Google Maps ${ICONS.arrowRight}</a>`;
+      const frame = content.querySelector('.detail-map-frame');
+      const loadMap = () => {
+        if (!frame?.isConnected || controller.signal.aborted) return;
+        mapObserver?.disconnect();
+        mapObserver = null;
+        frame.innerHTML = `<iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+      };
+      // No celular, o mapa fica abaixo do conteúdo inicial do modal. Criá-lo
+      // enquanto está fora da tela faz o Google desenhar só parte dos tiles.
+      if (window.matchMedia('(max-width: 760px)').matches && 'IntersectionObserver' in window) {
+        mapObserver = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) loadMap();
+        }, { rootMargin: '80px 0px' });
+        mapObserver.observe(frame);
+      } else {
+        loadMap();
+      }
     })
     .catch(() => {
       if (!controller.signal.aborted) showFallback('Não foi possível carregar o mapa agora.');
     });
-  return () => controller.abort();
+  return () => {
+    controller.abort();
+    mapObserver?.disconnect();
+  };
 }
 
 /** Monta o resumo das camas ("2 de casal · 2 beliches · 1 sofá-cama"). */
