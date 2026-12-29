@@ -106,7 +106,8 @@ function renderPropertyLocation(mount, apartment) {
       let embedURL;
       try {
         const candidate = new URL(String(data.embedUrl ?? ''));
-        if (candidate.protocol === 'https:' && candidate.hostname === 'www.openstreetmap.org' && candidate.pathname === '/export/embed.html') {
+        if (candidate.protocol === 'https:' && candidate.hostname === 'www.google.com' &&
+            candidate.pathname === '/maps' && candidate.searchParams.get('output') === 'embed') {
           embedURL = candidate.href;
         }
       } catch {
@@ -126,8 +127,7 @@ function renderPropertyLocation(mount, apartment) {
         // Mantém o endpoint próprio como rota de fallback.
       }
       content.innerHTML = `<div class="detail-map-frame">
-        <iframe title="Mapa com a localização do imóvel no OpenStreetMap" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-        <a class="detail-map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+        <iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
       <a class="detail-map-open detail-map-open-inline" href="${esc(routeURL)}" target="_blank" rel="noopener noreferrer">Traçar rota no Google Maps ${ICONS.arrowRight}</a>`;
     })

@@ -1524,23 +1524,9 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
 .detail-map-frame iframe {
   display: block;
   width: 100%;
-  height: 292px;
+  height: 100%;
   border: 0;
 }
-.detail-map-attribution {
-  position: absolute;
-  right: 0.4rem;
-  bottom: 0.4rem;
-  z-index: 1;
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.9);
-  color: #34545b;
-  font-size: 0.62rem;
-  line-height: 1.2;
-  text-decoration: none;
-}
-.detail-map-attribution:hover { text-decoration: underline; }
 .detail-map-fallback {
   display: flex;
   min-height: 210px;
@@ -2896,16 +2882,16 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
 .reviews-list-section h4 { font-family: var(--font-body); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold-strong); margin-bottom: 1.2rem; }
 .reviews-list-header h4 { margin-bottom: 0; }
 .reviews-google-btn {
-  padding: 0.65rem 1.15rem;
-  font-size: 0.88rem;
-  background: var(--accent);
+  padding: 0.55rem 0.9rem;
+  font-size: 0.82rem;
+  background: linear-gradient(135deg, #4285f4, #1a73e8);
   color: #fff;
-  border-color: var(--accent);
-  box-shadow: 0 6px 16px rgba(14, 74, 85, 0.24);
+  border-color: #1a73e8;
+  box-shadow: 0 6px 16px rgba(26, 115, 232, 0.35);
 }
 .reviews-google-btn:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: linear-gradient(135deg, #1a73e8, #1558b0);
+  border-color: #1558b0;
   color: #fff;
   transform: translateY(-2px);
 }
@@ -3119,6 +3105,7 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
   .btn { min-height: 44px; padding: 0.75rem 1rem; line-height: 1.35; white-space: normal; }
   .location-map, .location-map iframe { min-height: 260px; }
   .location-map iframe { height: 260px; }
+  .detail-map-frame { height: 220px; }
 
   .poi-filters { gap: 0.5rem; margin-bottom: 1.5rem; padding-inline: 0.1rem; overscroll-behavior-x: contain; }
   .poi-filter { min-height: 44px; padding: 0.65rem 0.95rem; }

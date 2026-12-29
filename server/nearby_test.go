@@ -61,17 +61,17 @@ func TestGoogleMapsDirectionsUsesExactDestinationAndCurrentDeviceOrigin(t *testi
 	}
 }
 
-func TestOpenStreetMapEmbedURLShowsExactMarker(t *testing.T) {
-	embedURL, err := url.Parse(openStreetMapEmbedURL(-23.5000012, -45.1000023))
+func TestGoogleMapsEmbedURLShowsExactMarker(t *testing.T) {
+	embedURL, err := url.Parse(googleMapsEmbedURL(-23.5000012, -45.1000023))
 	if err != nil {
 		t.Fatal(err)
 	}
 	query := embedURL.Query()
-	if embedURL.Scheme != "https" || embedURL.Host != "www.openstreetmap.org" || embedURL.Path != "/export/embed.html" {
-		t.Fatalf("unexpected OpenStreetMap embed URL: %s", embedURL)
+	if embedURL.Scheme != "https" || embedURL.Host != "www.google.com" || embedURL.Path != "/maps" {
+		t.Fatalf("unexpected Google Maps embed URL: %s", embedURL)
 	}
-	if query.Get("marker") != "-23.5000012,-45.1000023" || query.Get("layer") != "mapnik" || query.Get("bbox") == "" {
-		t.Fatalf("map URL does not contain the exact pin and map bounds: %s", embedURL)
+	if query.Get("q") != "-23.5000012,-45.1000023" || query.Get("output") != "embed" || query.Get("z") != "16" {
+		t.Fatalf("map URL does not contain the exact pin: %s", embedURL)
 	}
 }
 
