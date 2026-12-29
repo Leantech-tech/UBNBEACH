@@ -62,6 +62,7 @@ async function main() {
   assert.match(page.doc.querySelector('.review-item').textContent, /Ana/);
   assert.match(page.doc.querySelector('#reviewsList').textContent, /Google · Empresa A/);
   assert(!page.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
+  assert(!page.doc.body.textContent.includes('Avaliar no Google'));
   assert.equal(page.doc.querySelector('#reviewsList img, #reviewsList script, #reviewsList b'), null);
   assert.match(page.doc.querySelector('#reviewsList').textContent, /<script>bad\(\)<\/script>/);
   page.doc.querySelector('[data-more-google]').click();
@@ -105,10 +106,12 @@ async function main() {
       companyName: 'Recanto Uba', mapsUrl: 'https://maps.google.com/?cid=1' } });
     await until(() => message
       ? message.test(fallback.doc.querySelector('#reviewsControls').textContent)
-      : fallback.doc.querySelector('.review-item') && fallback.doc.querySelector('.google-review-links a'));
+      : fallback.doc.querySelector('.review-item'));
     assert(!/Google Maps · Recanto Uba|Consulte as avaliações/.test(fallback.doc.querySelector('#reviewsSummary').textContent));
     assert.equal(fallback.doc.querySelector('.google-review-summary'), null);
-    assert(fallback.doc.querySelector('.google-review-links a'));
+    assert.equal(fallback.doc.querySelector('.google-review-links'), null);
+    assert(!fallback.doc.body.textContent.includes('Ver avaliações no Google Maps'));
+    assert(!fallback.doc.body.textContent.includes('Avaliar no Google'));
     fallback.dom.window.close();
   }
   console.log('Avaliações verificadas.');

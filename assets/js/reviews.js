@@ -133,7 +133,6 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
             <button type="submit" class="btn btn-primary">Enviar avaliação</button>
             <p class="review-notice" id="reviewFormStatus" role="status" aria-live="polite"></p>
           </form>
-          <div id="googleReviewLinks" class="google-review-links"></div>
         </section>
         <section class="reviews-list-section">
           <h4>O que dizem os hóspedes</h4>
@@ -166,14 +165,7 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
 
     summary.innerHTML = localSummary;
 
-    const googleLinksHost = modal.body.querySelector('#googleReviewLinks');
-    const reviewUrl = safeGoogleLink(googleData?.reviewUrl);
-    const mapsUrl = safeGoogleLink(googleData?.mapsUrl);
     const isPlaces = googleData?.source === 'places';
-    googleLinksHost.innerHTML = (mapsUrl || reviewUrl)
-      ? `${mapsUrl ? `<a href="${escapeReviewText(mapsUrl)}" target="_blank" rel="noopener noreferrer">Ver avaliações no Google Maps</a>` : ''}
-         ${reviewUrl ? `<a href="${escapeReviewText(reviewUrl)}" target="_blank" rel="noopener noreferrer">Avaliar no Google</a>` : ''}`
-      : '';
 
     const entries = [
       ...(Array.isArray(localData?.avaliacoes) ? localData.avaliacoes : [])

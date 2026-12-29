@@ -33,8 +33,8 @@ formulário do site avalia o imóvel.
 
 Uma avaliação enviada pelo site fica no site. A API oficial permite ler
 avaliações do Google e responder como proprietário. Para publicar no Google, o
-cliente precisa usar o formulário do próprio Google. Se configurado, o link
-**Avaliar no Google** é oferecido como opção.
+cliente precisa usar o formulário do próprio Google. As avaliações do site e do
+Google aparecem juntas na mesma lista, identificadas pela origem.
 
 ### Alternativa temporária com Google Places
 
@@ -44,7 +44,7 @@ mostrar as avaliações em outros imóveis. Essa alternativa exibe a nota e até
 cinco avaliações selecionadas pelo Google. A publicação no site permanece
 separada da publicação no Google.
 
-Sem uma chave, o site mostra apenas os links para o Google. Para exibir as
+Sem uma chave, o site mostra apenas as avaliações locais. Para exibir as
 avaliações na página, o projeto precisa ter **Places API (New)** habilitada,
 faturamento vinculado e uma chave de API. O projeto pode gerar cobranças.
 Consulte os [preços e franquias do Google Maps](https://developers.google.com/maps/billing-and-pricing/pricing).
