@@ -127,7 +127,7 @@ function renderPropertyLocation(mount, apartment) {
         // Mantém o endpoint próprio como rota de fallback.
       }
       content.innerHTML = `<div class="detail-map-frame">
-        <iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        <iframe title="Mapa com a localização do imóvel no Google Maps" src="${esc(embedURL)}" style="position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
       <a class="detail-map-open detail-map-open-inline" href="${esc(routeURL)}" target="_blank" rel="noopener noreferrer">Traçar rota no Google Maps ${ICONS.arrowRight}</a>`;
     })
