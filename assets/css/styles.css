@@ -2689,7 +2689,7 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
     flex-direction: row;
     align-items: stretch;
     border-radius: var(--radius);
-    min-height: 106px;
+    min-height: 136px;
   }
   .apt-card:hover { transform: none; }
   .apt-card::after {
@@ -2706,39 +2706,39 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
     pointer-events: none;
   }
   .apt-media {
-    flex: 0 0 clamp(112px, 32vw, 180px);
-    width: clamp(112px, 32vw, 180px);
+    flex: 0 0 clamp(132px, 37vw, 210px);
+    width: clamp(132px, 37vw, 210px);
     aspect-ratio: auto;
     align-self: stretch;
-    min-height: 106px;
+    min-height: 136px;
   }
   .apt-media img {
     position: absolute;
     inset: 0;
   }
   .apt-body {
-    padding: 0.6rem 1.35rem 0.6rem 0.75rem;
-    gap: 0.22rem;
+    padding: 0.8rem 1.4rem 0.8rem 0.9rem;
+    gap: 0.32rem;
     min-width: 0;
     justify-content: center;
   }
   .apt-body h3 {
-    font-size: 1rem;
+    font-size: 1.1rem;
     line-height: 1.22;
     display: -webkit-box;
     overflow: hidden;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
-  .apt-location { gap: 0.28rem; font-size: 0.78rem; }
-  .apt-location svg { width: 0.9rem; height: 0.9rem; }
-  .apt-empresa { gap: 0.28rem; font-size: 0.7rem; }
-  .apt-empresa svg { width: 0.8rem; height: 0.8rem; }
+  .apt-location { gap: 0.3rem; font-size: 0.83rem; }
+  .apt-location svg { width: 0.95rem; height: 0.95rem; }
+  .apt-empresa { gap: 0.3rem; font-size: 0.75rem; }
+  .apt-empresa svg { width: 0.85rem; height: 0.85rem; }
   .apt-empresa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .apt-foot { margin-top: 0.15rem; flex-direction: row; align-items: center; gap: 0.5rem; }
+  .apt-foot { margin-top: 0.2rem; flex-direction: row; align-items: center; gap: 0.5rem; }
   .apt-foot .btn { display: none; }
   .apt-price { text-align: left; }
-  .apt-price strong { font-size: 0.95rem; }
+  .apt-price strong { font-size: 1.05rem; }
 
   .poi-grid { grid-template-columns: 1fr; gap: 1.4rem; }
   .poi-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.4rem; scrollbar-width: thin; }
