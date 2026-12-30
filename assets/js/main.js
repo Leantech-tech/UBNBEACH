@@ -500,19 +500,10 @@ function initHeroTitle() {
  *  Carrega o vídeo quando o destaque fica visível e inicia a
  *  reprodução sem exigir interação do visitante.
  * ============================================================ */
-function heroVideoAllowed() {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  if (window.matchMedia?.('(max-width: 760px)').matches) return false;
-  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (connection?.saveData) return false;
-  if (/^(slow-2g|2g)$/.test(connection?.effectiveType || '')) return false;
-  return true;
-}
-
 function initHeroVideo() {
   const video = document.querySelector('.hero-bg video');
   const source = video?.querySelector('source[data-src]');
-  if (!video || !source || !heroVideoAllowed()) return;
+  if (!video || !source) return;
 
   let started = false;
   const start = () => {
@@ -545,9 +536,9 @@ function initHeroVideo() {
     play();
   };
 
-  // Prioriza o HTML, a capa e as primeiras imagens dos imóveis antes do vídeo pesado.
-  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 3000 });
-  else window.setTimeout(start, 1200);
+  // Prioriza o HTML, a capa e a primeira resposta da API antes do vídeo pesado.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 1400 });
+  else window.setTimeout(start, 500);
   window.addEventListener('pointerdown', start, { once: true, passive: true });
 }
 function setupPromoMode() {
