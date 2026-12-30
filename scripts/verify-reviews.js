@@ -61,7 +61,12 @@ async function main() {
   await until(() => page.doc.querySelectorAll('.review-item').length === 2);
   assert.match(page.doc.querySelector('.review-item').textContent, /Ana/);
   assert.match(page.doc.querySelector('#reviewsList').textContent, /Google · Empresa A/);
-  assert(!page.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
+  const combinedSummary = page.doc.querySelector('#reviewsSummary').textContent;
+  assert.match(combinedSummary, /Avaliações do site e do Google/);
+  assert.match(combinedSummary, /4,3/);
+  assert.match(combinedSummary, /3 avaliações/);
+  assert.match(combinedSummary, /Média do site: 4,0 \(1 avaliação\)/);
+  assert.match(combinedSummary, /Média do Google: 4,5 \(2 avaliações\)/);
   assert(!page.doc.body.textContent.includes('Avaliar no Google'));
   const googleButton = page.doc.querySelector('#googleReviewsAction a');
   assert.equal(googleButton.textContent, 'Avaliações do Google');
@@ -99,7 +104,12 @@ async function main() {
   await until(() => places.doc.querySelector('.review-author img'));
   assert.match(places.doc.querySelector('#reviewsList').textContent, /Google Maps/);
   assert.match(places.doc.querySelector('#reviewsControls').textContent, /selecionadas por relev/);
-  assert(!places.doc.querySelector('#reviewsSummary').textContent.includes('Google'));
+  const placesSummary = places.doc.querySelector('#reviewsSummary').textContent;
+  assert.match(placesSummary, /Avaliações do site e do Google/);
+  assert.match(placesSummary, /4,8/);
+  assert.match(placesSummary, /46 avaliações/);
+  assert.match(placesSummary, /Média do site: 4,0 \(1 avaliação\)/);
+  assert.match(placesSummary, /Média do Google: 4,8 \(45 avaliações\)/);
   assert(places.doc.querySelector('.review-original[href="https://maps.google.com/review/1"]'));
   assert.equal(places.doc.querySelector('#reviewsList script'), null);
   assert.equal(places.doc.querySelector('[data-more-google]'), null);
@@ -112,6 +122,7 @@ async function main() {
       ? message.test(fallback.doc.querySelector('#reviewsControls').textContent)
       : fallback.doc.querySelector('.review-item'));
     assert(!/Google Maps · Recanto Uba|Consulte as avaliações/.test(fallback.doc.querySelector('#reviewsSummary').textContent));
+    assert.match(fallback.doc.querySelector('#reviewsSummary').textContent, /Avaliações deste imóvel no site/);
     assert.equal(fallback.doc.querySelector('.google-review-summary'), null);
     assert.equal(fallback.doc.querySelector('.google-review-links'), null);
     assert(!fallback.doc.body.textContent.includes('Ver avaliações no Google Maps'));

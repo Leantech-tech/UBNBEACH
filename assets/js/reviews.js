@@ -97,6 +97,18 @@ function distributionHTML(dist, total) {
 const countLabel = (n) => `${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
 const scoreLabel = (n) => n.toFixed(1).replace('.', ',');
 
+function summarizeReviews(localData, localState, googleData, googleState) {
+  const localTotal = localState === 'ready' ? Math.max(0, Number(localData?.total) || 0) : 0;
+  const localMedia = localTotal > 0 ? Number(localData?.media) || 0 : 0;
+  const googleTotal = googleState === 'ready' && googleData?.available ? Math.max(0, Number(googleData.total) || 0) : 0;
+  const googleMedia = googleTotal > 0 ? Number(googleData.media) || 0 : 0;
+  const total = localTotal + googleTotal;
+  const media = total > 0
+    ? (localMedia * localTotal + googleMedia * googleTotal) / total
+    : 0;
+  return { localMedia, localTotal, googleMedia, googleTotal, media, total };
+}
+
 export function openReviewsModal(imovelId, imovelName, onClose) {
   let localData = null;
   let localState = 'loading';
@@ -151,22 +163,24 @@ export function openReviewsModal(imovelId, imovelName, onClose) {
     const summary = modal.body.querySelector('#reviewsSummary');
     const list = modal.body.querySelector('#reviewsList');
     const controls = modal.body.querySelector('#reviewsControls');
-    const media = Number(localData?.media) || 0;
-    const total = Number(localData?.total) || 0;
-    const localSummary = localState === 'ready' ? `
-      <div class="review-summary-label">Avaliações deste imóvel no site</div>
+    const combined = summarizeReviews(localData, localState, googleData, googleState);
+    const hasCombinedSummary = localState === 'ready' || combined.googleTotal > 0;
+    const combinedSummary = hasCombinedSummary ? `
+      <div class="review-summary-label">${combined.googleTotal > 0 ? 'Avaliações do site e do Google' : 'Avaliações deste imóvel no site'}</div>
       <div class="review-summary">
         <div class="review-score">
-          <span class="score-value">${scoreLabel(media)}</span>
-          <div class="score-stars">${starsHTML(Math.round(media))}</div>
-          <span class="score-total">${countLabel(total)}</span>
+          <span class="score-value">${scoreLabel(combined.media)}</span>
+          <div class="score-stars">${starsHTML(Math.round(combined.media))}</div>
+          <span class="score-total">${countLabel(combined.total)}</span>
         </div>
-        ${distributionHTML(localData.distribuicao || {}, total)}
+        ${combined.googleTotal > 0
+          ? `<p class="review-notice">Média do site: ${scoreLabel(combined.localMedia)} (${countLabel(combined.localTotal)}) · Média do Google: ${scoreLabel(combined.googleMedia)} (${countLabel(combined.googleTotal)})</p>`
+          : distributionHTML(localData?.distribuicao || {}, combined.total)}
       </div>` : localState === 'error'
       ? '<p class="review-notice">Não foi possível carregar as avaliações do site. <button type="button" class="review-retry" data-retry-local>Tentar novamente</button></p>'
       : '<p class="review-notice">Carregando avaliações do site...</p>';
 
-    summary.innerHTML = localSummary;
+    summary.innerHTML = combinedSummary;
 
     const isPlaces = googleData?.source === 'places';
 

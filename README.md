@@ -28,8 +28,9 @@ O mapa incorporado do imóvel usa a incorporação pública do Google Maps, sem 
 O botão **Avaliar** mantém o formulário do site dentro da página. As avaliações
 locais continuam vinculadas ao imóvel. As avaliações do Perfil da Empresa no
 Google aparecem na mesma lista, identificadas com o nome da empresa e a origem
-Google. As médias ficam separadas porque os perfis avaliam a empresa e o
-formulário do site avalia o imóvel.
+Google. A média exibida combina as avaliações do site com as do Google,
+ponderada pela quantidade de avaliações de cada origem; os detalhes mostram
+a nota de cada uma separadamente.
 
 Uma avaliação enviada pelo site fica no site. A API oficial permite ler
 avaliações do Google e responder como proprietário. Para publicar no Google, o

@@ -77,6 +77,7 @@ type App struct {
 	db            atomic.Pointer[sql.DB]
 	googleReviews *googleBusinessClient
 	googlePlaces  *googlePlacesClient
+	ratingCache   googleRatingCache
 }
 
 // DB retorna a conexão ativa, ou nil se o banco ainda não conectou
@@ -620,9 +621,10 @@ func mediaURL(u string) string {
 	return u
 }
 
-// attachRatings preenche a média, o total de avaliações e quantas foram
-// feitas nos últimos 30 dias. A falha é apenas registrada em log para não
-// derrubar a listagem de imóveis caso a tabela ainda não exista.
+// attachRatings preenche a média combinada (site + Google), o total de
+// avaliações e quantas foram feitas nos últimos 30 dias. A falha é apenas
+// registrada em log para não derrubar a listagem de imóveis caso a tabela
+// ainda não exista.
 func (a *App) attachRatings(r *http.Request, out []ImovelDTO, index map[string]int, ids []string) {
 	rows, err := a.DB().QueryContext(r.Context(), `
 		SELECT imovel_id, AVG(nota)::float8, COUNT(*),
@@ -632,27 +634,27 @@ func (a *App) attachRatings(r *http.Request, out []ImovelDTO, index map[string]i
 		GROUP BY imovel_id`, pqArray(ids))
 	if err != nil {
 		log.Printf("AVISO: não foi possível carregar as avaliações dos imóveis: %v", err)
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var (
-			imovelID string
-			media    float64
-			total    int
-			recent   int
-		)
-		if err := rows.Scan(&imovelID, &media, &total, &recent); err != nil {
-			log.Printf("AVISO: avaliação de imóvel inválida: %v", err)
-			return
+	} else {
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				imovelID string
+				media    float64
+				total    int
+				recent   int
+			)
+			if err := rows.Scan(&imovelID, &media, &total, &recent); err != nil {
+				log.Printf("AVISO: avaliação de imóvel inválida: %v", err)
+				break
+			}
+			if i, ok := index[imovelID]; ok {
+				out[i].RatingMedia = media
+				out[i].RatingTotal = total
+				out[i].RatingRecent = recent
+			}
 		}
-		if i, ok := index[imovelID]; ok {
-			out[i].RatingMedia = media
-			out[i].RatingTotal = total
-			out[i].RatingRecent = recent
-		}
 	}
+	a.attachGoogleRatings(r.Context(), out)
 }
 
 func (a *App) attachAmenities(r *http.Request, out []ImovelDTO, index map[string]int, ids []string) error {
