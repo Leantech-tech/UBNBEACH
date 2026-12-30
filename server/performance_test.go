@@ -94,6 +94,8 @@ func TestPropertySummaryLoadsPhotosAndAmenities(t *testing.T) {
 			return [][]driver.Value{{"property", "/capa.jpg", "Sala"}}, nil
 		case strings.Contains(query, "FROM imovel_comodidades"):
 			return [][]driver.Value{{"property", "Wi-Fi"}}, nil
+		case strings.Contains(query, "FROM avaliacoes"):
+			return [][]driver.Value{{"property", 4.5, int64(2), int64(1)}}, nil
 		default:
 			row := make([]driver.Value, 41)
 			row[0], row[1], row[2] = "property", "001", "Casa"
@@ -102,7 +104,8 @@ func TestPropertySummaryLoadsPhotosAndAmenities(t *testing.T) {
 		}
 	})
 	items, err := app.fetchImoveis(httptest.NewRequest(http.MethodGet, "/", nil), "", "", true)
-	if err != nil || len(items) != 1 || len(items[0].Images) != 1 || len(items[0].Amenities) != 1 {
+	if err != nil || len(items) != 1 || len(items[0].Images) != 1 || len(items[0].Amenities) != 1 ||
+		items[0].RatingMedia != 4.5 || items[0].RatingTotal != 2 || items[0].RatingRecent != 1 {
 		t.Fatalf("summary: %+v, %v", items, err)
 	}
 }

@@ -194,6 +194,11 @@ function apartmentCard(apartment, index) {
         <h3>${apartment.name}</h3>
         ${apartment.location ? `<p class="apt-location">${ICONS.pin}<span>${apartment.location}</span></p>` : ''}
         ${
+          apartment.ratingTotal > 0
+            ? `<p class="apt-rating" aria-label="Nota ${Number(apartment.ratingMedia).toFixed(1).replace('.', ',')} de 5 em ${apartment.ratingTotal} ${apartment.ratingTotal === 1 ? 'avaliação' : 'avaliações'}">${ICONS.star}<strong>${Number(apartment.ratingMedia).toFixed(1).replace('.', ',')}</strong><span>(${apartment.ratingTotal})</span></p>`
+            : ''
+        }
+        ${
           !linkedCompany() && apartment.empresaNome
             ? `<p class="apt-empresa">${ICONS.building}<span>Anunciado por ${apartment.empresaNome}</span></p>`
             : ''
@@ -256,17 +261,68 @@ function renderApartments(filtered = null) {
  *  e local. As opções de pessoas e local são montadas a partir
  *  dos próprios imóveis carregados.
  * ============================================================ */
+function trendingScore(a) {
+  const media = Number(a.ratingMedia) || 0;
+  const total = Number(a.ratingTotal) || 0;
+  const recent = Number(a.ratingRecent) || 0;
+  if (!total) return 0;
+  return media * Math.log10(total + 1) + Math.min(recent, 10) * 0.4 + (a.featured ? 0.5 : 0);
+}
+
+function sortApartments(list) {
+  const sort = document.getElementById('aptFilterSort')?.value ?? '';
+  if (!sort) return list;
+
+  const media = (a) => Number(a.ratingMedia) || 0;
+  const total = (a) => Number(a.ratingTotal) || 0;
+  const price = (a) => {
+    const value = Number(a.dailyPrice);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const byCode = (a, b) =>
+    String(a.code || a.id || '').localeCompare(String(b.code || b.id || ''), 'pt-BR', { numeric: true });
+
+  const sorted = [...list];
+  if (sort === 'em-alta') {
+    sorted.sort((a, b) => trendingScore(b) - trendingScore(a) || media(b) - media(a) || byCode(a, b));
+  } else if (sort === 'avaliacao') {
+    sorted.sort((a, b) => media(b) - media(a) || total(b) - total(a) || byCode(a, b));
+  } else if (sort === 'avaliacoes') {
+    sorted.sort((a, b) => total(b) - total(a) || media(b) - media(a) || byCode(a, b));
+  } else if (sort === 'preco-menor') {
+    sorted.sort((a, b) => {
+      const pa = price(a);
+      const pb = price(b);
+      if (pa === null && pb === null) return byCode(a, b);
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return pa - pb || byCode(a, b);
+    });
+  } else if (sort === 'preco-maior') {
+    sorted.sort((a, b) => {
+      const pa = price(a);
+      const pb = price(b);
+      if (pa === null && pb === null) return byCode(a, b);
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return pb - pa || byCode(a, b);
+    });
+  }
+  return sorted;
+}
+
 function applyApartmentFilters() {
   const name = (document.getElementById('aptFilterName')?.value ?? '').trim().toLowerCase();
   const guests = Number(document.getElementById('aptFilterGuests')?.value || 0);
   const location = document.getElementById('aptFilterLocation')?.value ?? '';
 
-  return APARTMENTS.filter((a) => {
+  const filtered = APARTMENTS.filter((a) => {
     if (name && !(a.name ?? '').toLowerCase().includes(name)) return false;
     if (guests && (a.capacity ?? 0) < guests) return false;
     if (location && a.location !== location) return false;
     return true;
   });
+  return sortApartments(filtered);
 }
 
 function initApartmentFilters() {

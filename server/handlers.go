@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -59,6 +60,9 @@ type ImovelDTO struct {
 	EmpresaNome      string     `json:"empresaNome"`
 	EmpresaID        string     `json:"empresaId"`
 	EmpresaWhats     string     `json:"empresaWhatsapp"`
+	RatingMedia      float64    `json:"ratingMedia"`
+	RatingTotal      int        `json:"ratingTotal"`
+	RatingRecent     int        `json:"ratingRecent"`
 }
 
 type ImageDTO struct {
@@ -561,6 +565,7 @@ func (a *App) fetchImoveis(r *http.Request, id, empresaID string, coverOnly bool
 	// As consultas são independentes e preenchem campos distintos dos imóveis.
 	photoResult := make(chan error, 1)
 	go func() { photoResult <- a.attachPhotos(r, out, index, ids, coverOnly) }()
+	a.attachRatings(r, out, index, ids)
 	amenitiesErr := a.attachAmenities(r, out, index, ids)
 	photosErr := <-photoResult
 	if photosErr != nil {
@@ -613,6 +618,41 @@ func mediaURL(u string) string {
 		return "/img?url=" + url.QueryEscape(u)
 	}
 	return u
+}
+
+// attachRatings preenche a média, o total de avaliações e quantas foram
+// feitas nos últimos 30 dias. A falha é apenas registrada em log para não
+// derrubar a listagem de imóveis caso a tabela ainda não exista.
+func (a *App) attachRatings(r *http.Request, out []ImovelDTO, index map[string]int, ids []string) {
+	rows, err := a.DB().QueryContext(r.Context(), `
+		SELECT imovel_id, AVG(nota)::float8, COUNT(*),
+		       COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days')
+		FROM avaliacoes
+		WHERE imovel_id = ANY($1::uuid[])
+		GROUP BY imovel_id`, pqArray(ids))
+	if err != nil {
+		log.Printf("AVISO: não foi possível carregar as avaliações dos imóveis: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			imovelID string
+			media    float64
+			total    int
+			recent   int
+		)
+		if err := rows.Scan(&imovelID, &media, &total, &recent); err != nil {
+			log.Printf("AVISO: avaliação de imóvel inválida: %v", err)
+			return
+		}
+		if i, ok := index[imovelID]; ok {
+			out[i].RatingMedia = media
+			out[i].RatingTotal = total
+			out[i].RatingRecent = recent
+		}
+	}
 }
 
 func (a *App) attachAmenities(r *http.Request, out []ImovelDTO, index map[string]int, ids []string) error {
