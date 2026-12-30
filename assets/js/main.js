@@ -513,8 +513,8 @@ function initHeroVideo() {
   if (source) {
     source.src = source.dataset.src;
     source.removeAttribute('data-src');
+    video.load();
   }
-  video.load();
 
   const play = () => {
     try {
