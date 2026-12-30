@@ -7,6 +7,8 @@ import {
   ICONS,
   buildWhatsAppLink,
   guardImage,
+  optimizedImageSrcSet,
+  optimizedImageUrl,
   isPromoRoute,
   companyRouteSegment,
   linkedCompany,
@@ -166,16 +168,26 @@ function applyCompany(empresa) {
   }
 }
 
+function escapeAttr(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
 function apartmentCard(apartment, index) {
-  const cover =
+  const rawCover =
     (Array.isArray(apartment.imageDetails) && apartment.imageDetails.find((image) => image?.url)?.url) ||
     (Array.isArray(apartment.images) && apartment.images[0]) ||
     '';
+  const cover = optimizedImageUrl(rawCover, 800);
+  const coverSrcSet = rawCover ? optimizedImageSrcSet(rawCover) : '';
 
   return `
     <article class="apt-card reveal" data-delay="${(index % 3) * 100}" data-apartment="${apartment.id}">
       <button type="button" class="apt-media" data-action="details" aria-label="Ver detalhes do ${apartment.name}">
-        <img src="${cover}" alt="Foto do ${apartment.name}" loading="lazy" decoding="async" fetchpriority="low" />
+        <img src="${escapeAttr(cover)}"${coverSrcSet ? ` srcset="${escapeAttr(coverSrcSet)}" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 380px"` : ''} alt="Foto do ${apartment.name}" loading="lazy" decoding="async" fetchpriority="low" />
       </button>
 
       <div class="apt-body">
@@ -433,10 +445,19 @@ function initHeroTitle() {
  *  Carrega o vídeo quando o destaque fica visível e inicia a
  *  reprodução sem exigir interação do visitante.
  * ============================================================ */
+function heroVideoAllowed() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  if (window.matchMedia?.('(max-width: 760px)').matches) return false;
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (connection?.saveData) return false;
+  if (/^(slow-2g|2g)$/.test(connection?.effectiveType || '')) return false;
+  return true;
+}
+
 function initHeroVideo() {
   const video = document.querySelector('.hero-bg video');
   const source = video?.querySelector('source[data-src]');
-  if (!video || !source) return;
+  if (!video || !source || !heroVideoAllowed()) return;
 
   let started = false;
   const start = () => {
@@ -469,9 +490,9 @@ function initHeroVideo() {
     play();
   };
 
-  // Prioriza o HTML, a capa e a primeira resposta da API antes do vídeo pesado.
-  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 1400 });
-  else window.setTimeout(start, 500);
+  // Prioriza o HTML, a capa e as primeiras imagens dos imóveis antes do vídeo pesado.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 3000 });
+  else window.setTimeout(start, 1200);
   window.addEventListener('pointerdown', start, { once: true, passive: true });
 }
 function setupPromoMode() {

@@ -32,7 +32,7 @@ async function main() {
   });
   const { window } = dom;
   const { document } = window;
-  Object.defineProperty(window.navigator, 'connection', { value: { saveData: true } });
+  Object.defineProperty(window.navigator, 'connection', { value: { saveData: false } });
   window.HTMLMediaElement.prototype.load = () => {};
   let playCalls = 0;
   let startIdleWork;

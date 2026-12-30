@@ -1,6 +1,6 @@
 import { openPointModal } from './point-modal.js';
 import { FALLBACK_CATEGORIES, FALLBACK_POINTS } from './points-fallback.js';
-import { ICONS, categoryIcon, guardImage, isPromoRoute, linkedCompany, linkedCompanyQuery, placeholderImage } from './utils.js';
+import { ICONS, categoryIcon, guardImage, isPromoRoute, linkedCompany, linkedCompanyQuery, optimizedImageUrl, placeholderImage } from './utils.js';
 
 /**
  * ============================================================
@@ -63,7 +63,7 @@ function pointCard(point) {
     <article class="poi-card" data-point="${point.id}">
       <button type="button" class="poi-media" data-action="open" aria-label="Ver detalhes: ${point.name}">
         <img
-          src="${point.image || placeholderImage(point.name)}"
+          src="${optimizedImageUrl(point.image, 640) || placeholderImage(point.name)}"
           alt="${point.name}"
           loading="lazy"
           decoding="async"

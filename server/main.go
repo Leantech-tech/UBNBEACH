@@ -99,6 +99,7 @@ func main() {
 	mux.HandleFunc("POST /api/reservas", app.createReserva)
 	mux.HandleFunc("POST /api/reservas/cancelar", app.cancelReserva)
 	mux.HandleFunc("GET /debug/pontos", app.debugPontos)
+	mux.Handle("/img", newImageProxy(""))
 	mux.Handle("/", staticHandler(cfg.SiteDir))
 
 	addr := ":" + cfg.Port

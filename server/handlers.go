@@ -277,6 +277,7 @@ func (a *App) getEmpresa(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=120")
 	writeJSON(w, http.StatusOK, e)
 }
 
@@ -300,6 +301,7 @@ func (a *App) listImoveis(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 	writeJSON(w, http.StatusOK, imoveis)
 }
 
@@ -382,6 +384,7 @@ func (a *App) getImovel(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "imóvel não encontrado"})
 		return
 	}
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=120")
 	writeJSON(w, http.StatusOK, imoveis[0])
 }
 
@@ -603,10 +606,11 @@ func (a *App) attachPhotos(r *http.Request, out []ImovelDTO, index map[string]in
 }
 
 // mediaURL reescreve URLs do bucket privado (Garage/S3) para passarem
-// pelo endpoint público da API de locação, que entrega o arquivo.
+// pelo proxy de imagens do próprio site, que redimensiona e converte
+// para WebP antes de entregar ao navegador.
 func mediaURL(u string) string {
 	if strings.Contains(u, "s3.leantechautomacao.com.br") {
-		return "https://apilocacao.leantechautomacao.com.br/api/v1/storage/object?url=" + url.QueryEscape(u)
+		return "/img?url=" + url.QueryEscape(u)
 	}
 	return u
 }

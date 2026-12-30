@@ -6,7 +6,7 @@ const tasks = [
   sharp(path.join(images, 'Animacao', 'Imagem de início.jpg'))
     .webp({ quality: 68, effort: 6 }).toFile(path.join(images, 'Animacao', 'hero-poster.webp')),
   sharp(path.join(images, 'Logo', 'Logo-web.png'))
-    .webp({ lossless: true, effort: 6 }).toFile(path.join(images, 'Logo', 'logo-web.webp')),
+    .webp({ quality: 85, effort: 6 }).toFile(path.join(images, 'Logo', 'logo-web.webp')),
 ];
 
 Promise.all(tasks)

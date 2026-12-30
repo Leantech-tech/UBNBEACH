@@ -1,4 +1,4 @@
-import { ICONS, guardImage } from './utils.js';
+import { ICONS, guardImage, optimizedImageUrl } from './utils.js';
 import { PHOTO_ROOMS } from './photo-rooms.js';
 
 const esc = (value) =>
@@ -257,7 +257,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
               .map(
                 (image, i) => `
               <button type="button" data-thumb="${i}" aria-label="Ver foto ${i + 1}" aria-pressed="${i === 0}" class="${i === 0 ? 'is-active' : ''}">
-                <img src="${esc(image.url)}" alt="" loading="lazy" decoding="async" />
+                <img src="${esc(optimizedImageUrl(image.url, 200))}" alt="" loading="lazy" decoding="async" />
               </button>`
               )
               .join('')}
@@ -278,7 +278,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
   const apply = (i) => {
     index = (i + list.length) % list.length;
     const image = list[index];
-    mainImg.src = image.url;
+    mainImg.src = optimizedImageUrl(image.url, 1280);
     mainImg.alt = image.caption ? `${alt}: ${image.caption}` : `${alt} ${index + 1}`;
     if (counter) counter.textContent = String(index + 1);
     thumbs.forEach((t, ti) => {
@@ -314,7 +314,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
       Number(item.bedrooms) > 0 ? `${item.bedrooms} ${Number(item.bedrooms) === 1 ? 'quarto' : 'quartos'}` : '',
     ].filter(Boolean).join(' · ');
     return `<button type="button" class="gallery-related-card" data-related-index="${i}" aria-label="Ver detalhes de ${esc(item.name)}">
-      ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" decoding="async" />` : '<span class="gallery-related-placeholder" aria-hidden="true"></span>'}
+      ${cover ? `<img src="${esc(optimizedImageUrl(cover, 480))}" alt="" loading="lazy" decoding="async" />` : '<span class="gallery-related-placeholder" aria-hidden="true"></span>'}
       <span class="gallery-related-card-name">${esc(item.name)}</span>
       ${summary ? `<span class="gallery-related-card-summary">${esc(summary)}</span>` : ''}
     </button>`;
@@ -341,7 +341,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
     const group = grouped[viewerRoom];
     const image = group.images[viewerIndex];
     const photo = viewer.querySelector('[data-viewer-image]');
-    photo.src = image.url;
+    photo.src = optimizedImageUrl(image.url, 1600);
     photo.alt = `${group.title}, foto ${viewerIndex + 1} de ${group.images.length}`;
     viewer.querySelector('[data-viewer-count]').textContent = `${viewerIndex + 1} / ${group.images.length}`;
   };
@@ -457,7 +457,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
           ${grouped.map((group, groupIndex) => {
             const cover = group.images[0]?.url || '';
             return `<button type="button" class="gallery-room-nav-item" data-room-nav="${groupIndex}" aria-label="Ir para ${esc(group.title)}">
-              ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" decoding="async" />` : ''}
+              ${cover ? `<img src="${esc(optimizedImageUrl(cover, 200))}" alt="" loading="lazy" decoding="async" />` : ''}
               <span>${esc(group.title)}</span>
             </button>`;
           }).join('')}
@@ -477,7 +477,7 @@ export function createGallery(mount, images, { alt = 'Foto', apartment = {}, oth
                 <div class="gallery-photo-grid has-${Math.min(group.images.length, 5)}">
                   ${group.images.slice(0, 5)
                     .map((image, photoIndex) => `<button type="button" class="gallery-photo" data-room="${groupIndex}" data-photo="${photoIndex}" aria-label="Ampliar ${esc(group.title)}, foto ${photoIndex + 1} de ${group.images.length}">
-                      <img src="${esc(image.url)}" alt="${esc(group.title)}, foto ${photoIndex + 1}" loading="lazy" decoding="async" />
+                      <img src="${esc(optimizedImageUrl(image.url, 720))}" alt="${esc(group.title)}, foto ${photoIndex + 1}" loading="lazy" decoding="async" />
                       <span class="gallery-photo-label" aria-hidden="true">${esc(group.title)}</span>
                     </button>`)
                     .join('')}

@@ -1,5 +1,5 @@
 import { openModal } from './modal.js';
-import { ICONS, categoryIcon, guardImage, placeholderImage } from './utils.js';
+import { ICONS, categoryIcon, guardImage, optimizedImageUrl, placeholderImage } from './utils.js';
 
 /**
  * ============================================================
@@ -36,7 +36,7 @@ function mapsQuery(point) {
 }
 
 export function openPointModal(point, category) {
-  const image = point.image || placeholderImage(point.name);
+  const image = optimizedImageUrl(point.image, 1280) || placeholderImage(point.name);
   const query = mapsQuery(point);
   const embedUrl = `https://www.google.com/maps?q=${encodeURIComponent(query)}&z=16&output=embed`;
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;

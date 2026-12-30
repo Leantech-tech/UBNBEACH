@@ -281,6 +281,47 @@ const FALLBACK_IMG =
       `<text x="600" y="640" font-family="Georgia, serif" font-size="40" fill="#8D8172" text-anchor="middle">Foto do apartamento</text></svg>`
   );
 
+/* ============================================================
+ *  IMAGENS OTIMIZADAS
+ * ------------------------------------------------------------
+ *  As fotos do storage passam pelo proxy /img do servidor, que
+ *  redimensiona e converte para WebP. As URLs antigas do proxy
+ *  externo continuam sendo convertidas para o proxy local.
+ * ============================================================ */
+
+const IMAGE_PROXY_PATH = '/img';
+const IMAGE_SOURCE_HOST = 's3.leantechautomacao.com.br';
+const IMAGE_STORAGE_HOST = 'apilocacao.leantechautomacao.com.br';
+
+export function optimizedImageUrl(rawUrl, width = 960) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl, window.location.origin);
+  } catch {
+    return rawUrl;
+  }
+  let source = '';
+  if (parsed.pathname === IMAGE_PROXY_PATH) {
+    source = parsed.searchParams.get('url') || '';
+  } else if (parsed.hostname === IMAGE_SOURCE_HOST) {
+    source = rawUrl;
+  } else if (parsed.hostname === IMAGE_STORAGE_HOST && parsed.pathname.includes('/storage/object')) {
+    source = parsed.searchParams.get('url') || '';
+  }
+  if (!source) return rawUrl;
+  const params = new URLSearchParams();
+  params.set('url', source);
+  if (width) params.set('w', String(width));
+  return `${IMAGE_PROXY_PATH}?${params.toString()}`;
+}
+
+export function optimizedImageSrcSet(rawUrl, widths = [400, 800, 1200]) {
+  return widths
+    .map((width) => `${optimizedImageUrl(rawUrl, width)} ${width}w`)
+    .join(', ');
+}
+
 /** Troca a imagem por um placeholder elegante se o carregamento falhar. */
 export function guardImage(img) {
   img.addEventListener('error', function onError() {
