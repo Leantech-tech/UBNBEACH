@@ -241,11 +241,10 @@ function renderApartments(filtered = null) {
 
   grid.querySelectorAll('img').forEach(guardImage);
 
-  grid.querySelectorAll('[data-action="details"]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const id = el.closest('[data-apartment]').dataset.apartment;
-      const apartment = APARTMENTS.find((a) => a.id === id);
-      if (apartment) showApartment(apartment, el);
+  grid.querySelectorAll('.apt-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const apartment = APARTMENTS.find((a) => a.id === card.dataset.apartment);
+      if (apartment) showApartment(apartment, card.querySelector('[data-action="details"]'));
     });
   });
 }
