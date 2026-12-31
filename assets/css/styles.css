@@ -2742,6 +2742,7 @@ body.shared-property-page .modal-overlay:has(.modal-detail) { padding: 0; }
   }
   .apt-location { gap: 0.3rem; font-size: 0.83rem; }
   .apt-location svg { width: 0.95rem; height: 0.95rem; }
+  .apt-rating svg { display: none; }
   .apt-empresa { gap: 0.3rem; font-size: 0.75rem; align-items: flex-start; line-height: 1.3; }
   .apt-empresa svg { width: 0.85rem; height: 0.85rem; margin-top: 0.12em; }
   .apt-empresa span { min-width: 0; overflow-wrap: anywhere; }
